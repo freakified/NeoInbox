@@ -82,7 +82,6 @@ export interface BundleSettingsRequest {
   category?: Category | null;
   thread?: Thread;
   highlightRuleId?: string;
-  startNewBundle?: boolean;
 }
 
 export interface MailStore {

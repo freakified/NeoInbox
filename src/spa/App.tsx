@@ -581,7 +581,6 @@ export const App = () => {
           onClose={closeBundleSettings}
           thread={bundleSettings.thread}
           initialCategory={bundleSettings.category}
-          startNewBundle={bundleSettings.startNewBundle}
           highlightRuleId={bundleSettings.highlightRuleId}
           initialPane={bundleSettings.pane}
         />

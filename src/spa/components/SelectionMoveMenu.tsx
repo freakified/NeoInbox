@@ -17,6 +17,7 @@ import { useMenuFocus } from "../lib/useMenuFocus";
 import { BulkMoveRuleDialog, type BulkRuleChoice } from "./BulkMoveRuleDialog";
 import { Icon } from "./Icon";
 import { MoveDestinations } from "./MoveDestinations";
+import { NewBundleDialog } from "./NewBundleDialog";
 import { NewTripDialog } from "./NewTripDialog";
 import { TripPickerDialog } from "./TripPickerDialog";
 import menu from "./BundleMenu.module.css";
@@ -46,6 +47,7 @@ export const SelectionMoveMenu = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [rulePrompt, setRulePrompt] = useState<{ target: Category; plan: BulkMovePlan } | null>(null);
+  const [newBundleOpen, setNewBundleOpen] = useState(false);
   const [newTripOpen, setNewTripOpen] = useState(false);
   const [tripPickerOpen, setTripPickerOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -186,7 +188,7 @@ export const SelectionMoveMenu = ({
             }}
             onNewBundle={() => {
               setOpen(false);
-              openBundleSettings({ startNewBundle: true });
+              setNewBundleOpen(true);
             }}
           />
         </div>,
@@ -201,6 +203,13 @@ export const SelectionMoveMenu = ({
             moveToTrip(tripId);
           }}
           onClose={() => setTripPickerOpen(false)}
+        />
+      )}
+      {newBundleOpen && (
+        <NewBundleDialog
+          threads={threads}
+          onClose={() => setNewBundleOpen(false)}
+          onCreated={(bundleId) => moveTo(bundleId)}
         />
       )}
       {newTripOpen && (

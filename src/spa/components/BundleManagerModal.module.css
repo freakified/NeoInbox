@@ -146,6 +146,35 @@
   color: var(--color-md-primary);
 }
 
+.inlineAddRow {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 2px;
+  padding: 4px 12px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--color-md-primary);
+}
+
+.inlineAddInput {
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-md-on-surface);
+  font-size: 14px;
+  padding: 0;
+  outline: none;
+}
+
+.inlineAddInput::placeholder {
+  color: var(--color-md-secondary-text);
+}
+
 .navIcon {
   font-size: 20px;
   flex: 0 0 auto;

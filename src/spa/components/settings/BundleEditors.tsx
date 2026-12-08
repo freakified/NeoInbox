@@ -8,7 +8,6 @@ import { Icon } from "../Icon";
 import s from "../BundleManagerModal.module.css";
 import {
   type RuleType,
-  type DraftRule,
   type BundleFormState,
   PRESET_COLORS,
   CUSTOM_BUNDLE_ICON_GROUPS,
@@ -28,7 +27,6 @@ const RuleComposer = ({
   onRuleValueChange,
   onAddRule,
   conflict,
-  saveHint,
 }: {
   ruleType: RuleType;
   ruleValue: string;
@@ -38,7 +36,6 @@ const RuleComposer = ({
   onRuleValueChange: (value: string) => void;
   onAddRule: () => void;
   conflict?: string;
-  saveHint?: string;
 }) => (
   <div className={s.ruleComposer}>
     {thread && (
@@ -50,7 +47,6 @@ const RuleComposer = ({
     )}
     <div className={s.ruleHelp}>
       <span>{rulePreview(ruleType, ruleValue)}</span>
-      {saveHint && <span>{saveHint}</span>}
     </div>
     {conflict && (
       <div className={s.ruleConflict}>
@@ -159,7 +155,6 @@ export const BuiltinBundleEditor = ({
   onRuleValueChange,
   onAddRule,
   conflict,
-  saveHint,
   settings,
 }: {
   category: BuiltinCategory;
@@ -173,7 +168,6 @@ export const BuiltinBundleEditor = ({
   onRuleValueChange: (value: string) => void;
   onAddRule: () => void;
   conflict?: string;
-  saveHint?: string;
   /** This bundle's own settings, shown between its header and its rules. */
   settings?: React.ReactNode;
 }) => {
@@ -229,7 +223,6 @@ export const BuiltinBundleEditor = ({
           onRuleValueChange={onRuleValueChange}
           onAddRule={onAddRule}
           conflict={conflict}
-          saveHint={saveHint}
         />
       </section>
     </div>
@@ -237,9 +230,7 @@ export const BuiltinBundleEditor = ({
 };
 
 export const CustomBundleEditor = ({
-  title,
   form,
-  isNew,
   thread,
   ruleType,
   ruleValue,
@@ -250,16 +241,11 @@ export const CustomBundleEditor = ({
   onRuleTypeChange,
   onRuleValueChange,
   onAddRule,
-  onRemoveDraftRule,
   onNameCommit,
-  onCreate,
   onDelete,
   conflict,
-  saveHint,
 }: {
-  title: string;
   form: BundleFormState;
-  isNew: boolean;
   thread?: Thread;
   ruleType: RuleType;
   ruleValue: string;
@@ -270,13 +256,9 @@ export const CustomBundleEditor = ({
   onRuleTypeChange: (type: RuleType) => void;
   onRuleValueChange: (value: string) => void;
   onAddRule: () => void;
-  onRemoveDraftRule: (idx: number) => void;
   onNameCommit: () => void;
-  /** Only while drafting: a new bundle is made by a button, then saves as it's edited. */
-  onCreate?: () => void;
-  onDelete?: () => void;
+  onDelete: () => void;
   conflict?: string;
-  saveHint?: string;
 }) => {
   const routeRules = useRouteRules();
   const deleteRouteRule = useMailStore((st) => st.deleteRouteRule);
@@ -304,7 +286,7 @@ export const CustomBundleEditor = ({
       <div className={s.editorHeader}>
         <Icon name={form.icon} className={s.editorIcon} style={{ color: form.color }} />
         <div>
-          <h3 className={s.editorTitle}>{title}</h3>
+          <h3 className={s.editorTitle}>{form.name.trim() || "Custom bundle"}</h3>
         </div>
       </div>
 
@@ -317,7 +299,7 @@ export const CustomBundleEditor = ({
           placeholder="My Bundle"
           onChange={(e) => onFormChange({ name: e.target.value })}
           onBlur={onNameCommit}
-          onKeyDown={(e) => e.key === "Enter" && (onCreate ?? onNameCommit)()}
+          onKeyDown={(e) => e.key === "Enter" && onNameCommit()}
         />
       </section>
 
@@ -376,17 +358,7 @@ export const CustomBundleEditor = ({
 
       <section className={s.section}>
         <h4 className={s.sectionTitle}>Rules</h4>
-        {isNew ? (
-          form.draftRules.length === 0 ? (
-            <p className={s.emptyText}>No rules yet.</p>
-          ) : (
-            <div className={s.ruleList}>
-              {form.draftRules.map((rule, idx) => (
-                <RuleRow key={`${rule.type}:${rule.value}`} rule={rule} onRemove={() => onRemoveDraftRule(idx)} />
-              ))}
-            </div>
-          )
-        ) : savedRules.length === 0 ? (
+        {savedRules.length === 0 ? (
           <p className={s.emptyText}>No rules yet.</p>
         ) : (
           <div className={s.ruleList}>
@@ -410,21 +382,13 @@ export const CustomBundleEditor = ({
           onRuleValueChange={onRuleValueChange}
           onAddRule={onAddRule}
           conflict={conflict}
-          saveHint={saveHint}
         />
       </section>
 
       <div className={s.formActions}>
-        {onCreate && (
-          <button type="button" className={s.saveBtn} disabled={!form.name.trim()} onClick={onCreate}>
-            Create bundle
-          </button>
-        )}
-        {onDelete && (
-          <button type="button" className={s.deleteBtn} onClick={onDelete}>
-            Delete
-          </button>
-        )}
+        <button type="button" className={s.deleteBtn} onClick={onDelete}>
+          Delete
+        </button>
       </div>
     </div>
   );
@@ -436,7 +400,7 @@ const RuleRow = ({
   badge,
   highlighted,
 }: {
-  rule: DraftRule;
+  rule: RouteRuleRecord;
   onRemove: () => void;
   badge?: RuleBadge;
   highlighted?: boolean;

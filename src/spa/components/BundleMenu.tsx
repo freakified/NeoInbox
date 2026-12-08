@@ -18,6 +18,7 @@ import { useMenuFocus } from "../lib/useMenuFocus";
 import { Icon } from "./Icon";
 import { MoveDestinations } from "./MoveDestinations";
 import { MoveRuleDialog } from "./MoveRuleDialog";
+import { NewBundleDialog } from "./NewBundleDialog";
 import { NewTripDialog } from "./NewTripDialog";
 import { TripPickerDialog } from "./TripPickerDialog";
 import s from "./BundleMenu.module.css";
@@ -36,6 +37,7 @@ export const BundleMenu = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<"root" | "move">("root");
   const [movePrompt, setMovePrompt] = useState<Category | null>(null);
+  const [newBundleOpen, setNewBundleOpen] = useState(false);
   const [newTripOpen, setNewTripOpen] = useState(false);
   const [tripPickerOpen, setTripPickerOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -289,8 +291,8 @@ export const BundleMenu = ({
                   setNewTripOpen(true);
                 }}
                 onNewBundle={() => {
-                  openBundleSettings({ thread, startNewBundle: true });
                   setMenuOpen(false);
+                  setNewBundleOpen(true);
                 }}
               />
             </>
@@ -307,6 +309,13 @@ export const BundleMenu = ({
             moveToTrip(tripId);
           }}
           onClose={() => setTripPickerOpen(false)}
+        />
+      )}
+      {newBundleOpen && (
+        <NewBundleDialog
+          threads={[thread]}
+          onClose={() => setNewBundleOpen(false)}
+          onCreated={(bundleId) => moveTo(bundleId)}
         />
       )}
       {newTripOpen && (

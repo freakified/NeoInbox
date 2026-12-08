@@ -16,9 +16,9 @@ import {
   type BundleFormState,
   BUNDLE_CATEGORIES,
   EXCLUSIONS,
-  emptyForm,
+  PRESET_COLORS,
+  newCustomBundleRecord,
   paneKey,
-  hasDraftRule,
 } from "./settings/bundleForm";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { AdvancedSettings } from "./settings/AdvancedSettings";
@@ -40,7 +40,6 @@ export const BundleManagerModal = ({
   onClose,
   thread,
   initialCategory,
-  startNewBundle,
   highlightRuleId,
   initialPane,
 }: {
@@ -48,7 +47,6 @@ export const BundleManagerModal = ({
   initialPane?: "general" | "privacy" | "translation" | "advanced" | "archive" | "trips";
   thread?: Thread;
   initialCategory?: Category | null;
-  startNewBundle?: boolean;
   highlightRuleId?: string;
 }) => {
   const customBundles = useCustomBundles();
@@ -86,10 +84,8 @@ export const BundleManagerModal = ({
       ? "email"
       : "subject_keyword";
   const initialRuleValue = thread ? normalizeRuleValue(initialRuleType, threadRuleDefaults[initialRuleType]) : "";
-  const seededRule = initialRuleValue ? { type: initialRuleType, value: initialRuleValue } : undefined;
 
   const initialSelected = (): SelectedBundle => {
-    if (startNewBundle) return { kind: "new" };
     if (initialCategory && BUNDLE_CATEGORIES.includes(initialCategory as BuiltinCategory)) {
       return { kind: "builtin", id: initialCategory as BuiltinCategory };
     }
@@ -101,11 +97,11 @@ export const BundleManagerModal = ({
 
   const requestedPane: SelectedPane = initialPane
     ? { kind: initialPane }
-    : thread || initialCategory || startNewBundle
+    : thread || initialCategory
       ? initialSelected()
       : { kind: "general" };
   const selectedAtOpen = paneForTrips(requestedPane, tripsEnabled);
-  const initialForm = (): BundleFormState => {
+  const initialForm = (): BundleFormState | null => {
     if (selectedAtOpen.kind === "custom") {
       const bundle = customBundles.find((b) => b.id === selectedAtOpen.id);
       if (bundle) {
@@ -114,23 +110,31 @@ export const BundleManagerModal = ({
           name: bundle.name,
           color: bundle.color,
           icon: bundle.icon,
-          draftRules: [],
           order: bundle.order,
         };
       }
     }
-    return emptyForm(10 + customBundles.length, selectedAtOpen.kind === "new" ? seededRule : undefined);
+    return null;
   };
 
   const [selected, setSelected] = useState<SelectedPane>(selectedAtOpen);
-  const [form, setForm] = useState<BundleFormState>(initialForm);
+  const [form, setForm] = useState<BundleFormState | null>(initialForm);
   const [ruleType, setRuleType] = useState<RuleType>(initialRuleType);
   const [ruleValue, setRuleValue] = useState(initialRuleValue);
+  const [addingBundle, setAddingBundle] = useState(false);
+  const [newBundleName, setNewBundleName] = useState("");
+  const newBundleInputRef = useRef<HTMLInputElement>(null);
+  const cancelAddRef = useRef(false);
 
   const selectedCustom = selected.kind === "custom"
     ? customBundles.find((b) => b.id === selected.id) ?? null
     : null;
-  const currentForm = form;
+
+  useEffect(() => {
+    if (!addingBundle) return;
+    newBundleInputRef.current?.focus();
+    newBundleInputRef.current?.scrollIntoView({ block: "nearest" });
+  }, [addingBundle]);
 
   /**
    * An existing bundle saves as it's edited: color and icon on click, the
@@ -146,9 +150,9 @@ export const BundleManagerModal = ({
   };
 
   const commitName = () => {
-    if (selected.kind !== "custom") return;
+    if (selected.kind !== "custom" || !form) return;
     // A cleared name isn't saved; put the saved one back.
-    if (!form.name.trim() && selectedCustom) setForm((prev) => ({ ...prev, name: selectedCustom.name }));
+    if (!form.name.trim() && selectedCustom) setForm((prev) => (prev ? { ...prev, name: selectedCustom.name } : prev));
     else saveBundle(form);
   };
 
@@ -169,20 +173,56 @@ export const BundleManagerModal = ({
           name: bundle.name,
           color: bundle.color,
           icon: bundle.icon,
-          draftRules: [],
           order: bundle.order,
         });
       }
-    } else if (next.kind === "new") {
-      const activeRuleValue = normalizeRuleValue(ruleType, ruleValue);
-      const activeRule = activeRuleValue ? { type: ruleType, value: activeRuleValue } : seededRule;
-      setForm(emptyForm(10 + customBundles.length, activeRule));
+    } else {
+      setForm(null);
     }
+  };
+
+  const startAddingBundle = () => {
+    cancelAddRef.current = false;
+    if (addingBundle) {
+      newBundleInputRef.current?.focus();
+      return;
+    }
+    setNewBundleName("");
+    setAddingBundle(true);
+  };
+
+  const cancelAddingBundle = () => {
+    cancelAddRef.current = true;
+    setAddingBundle(false);
+    setNewBundleName("");
+  };
+
+  const commitNewBundle = () => {
+    if (cancelAddRef.current) {
+      cancelAddRef.current = false;
+      return;
+    }
+    cancelAddRef.current = true;
+    const trimmed = newBundleName.trim();
+    setAddingBundle(false);
+    setNewBundleName("");
+    if (!trimmed) return;
+    const bundle = newCustomBundleRecord(trimmed, 10 + customBundles.length);
+    setCustomBundle(bundle);
+    notify(`Created ${bundle.name}`);
+    setSelected({ kind: "custom", id: bundle.id });
+    setForm({
+      id: bundle.id,
+      name: bundle.name,
+      color: bundle.color,
+      icon: bundle.icon,
+      order: bundle.order,
+    });
   };
 
   const targetName = (target: Category): string => getCategoryMeta(target, customBundles).name;
 
-  /** The destination the composer's rules would go to; null while drafting a new bundle. */
+  /** The destination the composer's rules would go to; null on non-bundle panes. */
   const selectedTarget: Category | null =
     selected.kind === "builtin" ? selected.id : selected.kind === "custom" ? selected.id : null;
 
@@ -195,77 +235,42 @@ export const BundleManagerModal = ({
       ? `Currently routed to ${targetName(composerConflict.target)}; adding moves it here.`
       : undefined;
 
-  const createBundle = () => {
-    const name = currentForm.name.trim();
-    if (!name) return;
-    setCustomBundle({
-      id: currentForm.id,
-      name,
-      color: currentForm.color,
-      icon: currentForm.icon,
-      order: currentForm.order,
-    });
-    for (const draft of currentForm.draftRules) {
-      setRouteRule({
-        id: crypto.randomUUID(),
-        target: currentForm.id,
-        type: draft.type,
-        value: draft.value,
-        createdAt: Date.now(),
-      });
-    }
-    notify(`Created ${name}`);
-    setSelected({ kind: "custom", id: currentForm.id });
-    setForm((prev) => ({ ...prev, name, draftRules: [] }));
-  };
-
   const removeCustom = () => {
     if (!selectedCustom) return;
     deleteCustomBundle(selectedCustom.id);
     notify(`Deleted ${selectedCustom.name}`);
     setSelected({ kind: "builtin", id: "updates" });
+    setForm(null);
   };
 
   const updateForm = (patch: Partial<BundleFormState>) => {
+    if (!form) return;
     const next = { ...form, ...patch };
     setForm(next);
     if (selected.kind === "custom" && !("name" in patch)) saveBundle(next);
   };
 
-  const removeDraftRule = (idx: number) => {
-    setForm((prev) => ({ ...prev, draftRules: prev.draftRules.filter((_, i) => i !== idx) }));
-  };
-
   const addRule = () => {
     const value = normalizeRuleValue(ruleType, ruleValue);
-    if (!value) return;
-    if (selected.kind === "new") {
-      const draft = { type: ruleType, value };
-      if (hasDraftRule(currentForm.draftRules, draft)) {
-        notify("This bundle already has that rule");
-      } else {
-        setForm((prev) => ({ ...prev, draftRules: [...prev.draftRules, draft] }));
-      }
-    } else if (selectedTarget) {
-      const previous = findRouteRule(routeRules, ruleType, value);
-      const name = targetName(selectedTarget);
-      if (previous?.target === selectedTarget) {
-        notify(`${value} is already routed to ${name}`);
-        return;
-      }
-      setRouteRule({
-        id: crypto.randomUUID(),
-        target: selectedTarget,
-        type: ruleType,
-        value,
-        createdAt: Date.now(),
-      });
-      notify(
-        previous
-          ? `Moved ${value} from ${targetName(previous.target)} to ${name}`
-          : `Rule added to ${name}`,
-      );
+    if (!value || !selectedTarget) return;
+    const previous = findRouteRule(routeRules, ruleType, value);
+    const name = targetName(selectedTarget);
+    if (previous?.target === selectedTarget) {
+      notify(`${value} is already routed to ${name}`);
+      return;
     }
+    setRouteRule({
+      id: crypto.randomUUID(),
+      target: selectedTarget,
+      type: ruleType,
+      value,
+      createdAt: Date.now(),
+    });
+    notify(
+      previous
+        ? `Moved ${value} from ${targetName(previous.target)} to ${name}`
+        : `Rule added to ${name}`,
+    );
     setRuleValue(thread ? normalizeRuleValue(ruleType, threadRuleDefaults[ruleType]) : "");
   };
 
@@ -357,8 +362,9 @@ export const BundleManagerModal = ({
               Bundles
               <button
                 type="button"
-                className={clsx(s.sideAddBtn, selected.kind === "new" && s.sideAddBtnActive)}
-                onClick={() => choose({ kind: "new" })}
+                className={clsx(s.sideAddBtn, addingBundle && s.sideAddBtnActive)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={startAddingBundle}
                 title="New bundle"
                 aria-label="New bundle"
               >
@@ -418,6 +424,31 @@ export const BundleManagerModal = ({
                 </button>
               );
             })}
+            {addingBundle && (
+              <div className={s.inlineAddRow}>
+                <Icon name="label" className={s.navIcon} style={{ color: PRESET_COLORS[0] }} />
+                <input
+                  ref={newBundleInputRef}
+                  type="text"
+                  className={s.inlineAddInput}
+                  value={newBundleName}
+                  placeholder="Bundle name"
+                  aria-label="New bundle name"
+                  onChange={(e) => setNewBundleName(e.target.value)}
+                  onBlur={commitNewBundle}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      commitNewBundle();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      cancelAddingBundle();
+                    }
+                  }}
+                />
+              </div>
+            )}
             <button
               type="button"
               className={clsx(s.bundleNavItem, paneKey(selected) === "builtin:personal" && s.bundleNavItemActive)}
@@ -478,11 +509,9 @@ export const BundleManagerModal = ({
                       selected.id === "travel" ? <TripsToggle onChange={onTripsToggle} /> : undefined
                     }
                   />
-                ) : (
+                ) : form ? (
                   <CustomBundleEditor
-                    title={selected.kind === "new" ? "New custom bundle" : "Custom bundle"}
-                    form={currentForm}
-                    isNew={selected.kind === "new"}
+                    form={form}
                     thread={thread}
                     ruleType={ruleType}
                     ruleValue={ruleValue}
@@ -493,14 +522,11 @@ export const BundleManagerModal = ({
                     onRuleTypeChange={setThreadRule}
                     onRuleValueChange={setRuleValue}
                     onAddRule={addRule}
-                    onRemoveDraftRule={removeDraftRule}
                     onNameCommit={commitName}
-                    onCreate={selected.kind === "new" ? createBundle : undefined}
-                    onDelete={selected.kind === "custom" ? removeCustom : undefined}
+                    onDelete={removeCustom}
                     conflict={conflictNote}
-                    saveHint={selected.kind === "new" ? "Rules are added when you create the bundle." : undefined}
                   />
-                )}
+                ) : null}
               </>
             )}
           </main>
