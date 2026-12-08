@@ -105,6 +105,14 @@ interface ScanCounters {
 
 let fullScanQueued = false;
 let incrementalScanQueued = false;
+let lastInboxWindow: { cap: number; skipped: number } | null = null;
+
+export const getLastInboxWindow = (): { cap: number; skipped: number } | null => lastInboxWindow;
+
+const broadcastInboxWindow = (cap: number, skipped: number): void => {
+  lastInboxWindow = { cap, skipped };
+  broadcast({ type: "inbox-window", cap, skipped });
+};
 
 const folderIdOf = (header: messenger.messages.MessageHeader): string => {
   return (
@@ -410,7 +418,7 @@ export const refreshInboxWindow = async (): Promise<void> => {
     const cursor = await db.folderCursors.get(folder.id);
     if (cursor) await db.folderCursors.put({ ...cursor, countGap: countGap || undefined });
   }
-  broadcast({ type: "inbox-window", cap: await getInboxScanCap(), skipped });
+  broadcastInboxWindow(await getInboxScanCap(), skipped);
 };
 
 /**
@@ -530,6 +538,7 @@ const runScan = (mode: ScanMode): Promise<ScanCounters> => {
       ];
       const snoozedByFolder =
         mode === "incremental" ? await snoozedCountsByFolder() : new Map<string, number>();
+      let fullInboxVisited = false;
       for (const [folder, origin] of scheduled) {
         let folderMode = mode;
         if (mode === "incremental") {
@@ -538,16 +547,21 @@ const runScan = (mode: ScanMode): Promise<ScanCounters> => {
             folderMode = "full";
           }
         }
+        if (origin === "inbox" && folderMode === "full") fullInboxVisited = true;
         await visitFolder(folder, origin, folderMode, counters, announce);
       }
       if (mode === "full") {
         await pruneUnknownFolders(scheduled.map(([f]) => f.id));
         // Tells the SPA how much older inbox mail is left to load.
-        broadcast({
-          type: "inbox-window",
-          cap: await getInboxScanCap(),
-          skipped: counters.skippedOlder,
-        });
+        broadcastInboxWindow(await getInboxScanCap(), counters.skippedOlder);
+      } else if (fullInboxVisited) {
+        // An incremental sync revisited at least one drifted inbox folder in
+        // full; update the window so skipped doesn't stay stale.
+        if (inboxes.length === 1) {
+          broadcastInboxWindow(await getInboxScanCap(), counters.skippedOlder);
+        } else {
+          await refreshInboxWindow();
+        }
       }
       log.info(
         "backfill",

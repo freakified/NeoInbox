@@ -22,7 +22,7 @@ import { type ArchivedCopy, findByHeaderMessageIdInFolder } from "./archiveFolde
 import { applyClassification, carryClassification } from "../classifier/version";
 import { headerToRawMessage } from "./messageMap";
 import { snoozeMessage, wakeSnoozedMessage } from "./snooze";
-import { runBackfill } from "./backfill";
+import { getLastInboxWindow, runBackfill } from "./backfill";
 import { hydrateDetails } from "./detailsFill";
 import { getLastProgress, serialized } from "./scanQueue";
 import { scanActive } from "./scanGuard";
@@ -184,6 +184,8 @@ export const handleCommand = async (msg: ClientMsg): Promise<void> => {
       if (archiveImport) broadcast({ type: "archive-import-progress", ...archiveImport });
       const inboxImport = await getInboxImportStatus();
       if (inboxImport) broadcast({ type: "inbox-import-progress", ...inboxImport });
+      const inboxWindow = getLastInboxWindow();
+      if (inboxWindow) broadcast({ type: "inbox-window", ...inboxWindow });
       return;
     }
     case "trip-scan": {

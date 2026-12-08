@@ -30,7 +30,7 @@ import type { InboxImportStatus } from "../shared/messaging";
 import type { RawMessage } from "../shared/types";
 import { db } from "../store/db";
 import { countMessages, headerOnlyRow, widest } from "./archiveImport";
-import { iterateFolder, refreshInboxWindow } from "./backfill";
+import { getLastInboxWindow, iterateFolder, refreshInboxWindow } from "./backfill";
 import { readAllInFull, unreadRows } from "./fullRead";
 import { keyOfHeader } from "./messageMap";
 import { broadcast } from "./port";
@@ -112,9 +112,11 @@ const importInbox = async (since: number | null): Promise<InboxImportStatus> => 
   };
 
   try {
-    // Pass 1: headers, unless an earlier run already listed this far.
+    // Pass 1: headers, unless an earlier run already listed this far and
+    // nothing is currently reported missing from the inbox.
     let reached = coveredSince;
-    if (!(await inboxCovers(since))) {
+    const hasSkipped = (getLastInboxWindow()?.skipped ?? 0) > 0;
+    if (!(await inboxCovers(since)) || hasSkipped) {
       const inboxes = await collectInboxFolders();
       current = {
         ...current,

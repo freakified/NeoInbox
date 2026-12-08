@@ -160,14 +160,18 @@ const InboxSection = ({ busy }: { busy: boolean }) => {
             >
               Continue loading
             </button>
-          ) : left > 0 && ranges.length > 0 && (
+          ) : left > 0 && (
             <>
-              <RangeSelect ranges={ranges} years={years} onChange={setChosen} disabled={busy} />
+              {ranges.length > 0 && (
+                <RangeSelect ranges={ranges} years={years} onChange={setChosen} disabled={busy} />
+              )}
               <button
                 type="button"
                 className={s.primaryBtn}
                 disabled={busy}
-                onClick={() => scanTrips({ archive: true, inboxSince: sinceOf(years) })}
+                onClick={() =>
+                  scanTrips({ archive: true, inboxSince: ranges.length > 0 ? sinceOf(years) : null })
+                }
               >
                 Load older inbox mail
               </button>

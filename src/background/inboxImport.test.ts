@@ -194,6 +194,38 @@ describe("loading older inbox mail", () => {
     expect(app.mail.calls.list).toBe(lists);
   });
 
+  it("updates inboxWindow when an incremental sync revisits a drifted inbox in full", async () => {
+    app = await open(inbox(CAP, many(4, personalMail, Date.now() - 200 * DAY)));
+    expect(app.store().inboxWindow).toEqual({ cap: CAP, skipped: 4 });
+
+    // Remove the 4 older uncached messages outside NeoInbox (e.g. another client).
+    for (const id of app.mail.idsIn(INBOX)) {
+      if (!(await app.db.messages.get(app.mail.keyOf(id)))) app.mail.remove(id);
+    }
+
+    await app.backfill.runIncrementalSync();
+    await settle();
+
+    expect(app.store().inboxWindow).toEqual({ cap: CAP, skipped: 0 });
+  });
+
+  it("still lists missing inbox mail when coveredSince is already everything", async () => {
+    app = await open(inbox(CAP, many(2, personalMail, Date.now() - 200 * DAY)));
+    await importInbox(null);
+    expect(app.store().inboxWindow).toEqual({ cap: CAP, skipped: 0 });
+
+    // Later, an older message appears outside the cap (or a previous ingest missed one).
+    app.mail.insert(INBOX, personalMail({ subject: "Missed older mail", date: Date.now() - 300 * DAY }));
+    await app.backfill.runBackfill();
+    await settle();
+    expect(app.store().inboxWindow).toEqual({ cap: CAP, skipped: 1 });
+
+    // Re-running the import picks it up despite coveredSince === null.
+    await importInbox(null);
+    expect(app.store().inboxWindow).toEqual({ cap: CAP, skipped: 0 });
+    expect((await inboxRows(app)).map((m) => m.subject)).toContain("Missed older mail");
+  });
+
   it("reads only the inbox folder", async () => {
     app = await open(inbox(8));
     app.mail.calls.enumeratedFolders.length = 0;
