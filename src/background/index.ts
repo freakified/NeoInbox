@@ -44,10 +44,10 @@ const openInboxTab = async (): Promise<void> => {
   // Window mode lets the user close the main window, so there may be none.
   const mainWindow = normal.find((w) => w.focused) ?? normal[0];
   if (mainWindow?.id !== undefined) {
-    await messenger.tabs.create({ url: INBOX_URL, windowId: mainWindow.id });
+    await messenger.tabs.create({ url: "inbox.html", windowId: mainWindow.id });
     await focusWindow(mainWindow);
   } else {
-    await messenger.windows.create({ type: "normal", url: INBOX_URL });
+    await messenger.windows.create({ type: "normal", url: "inbox.html" });
   }
   for (const popup of windows.filter((w) => w.type === "popup" && w.tabs?.some(isInboxTab))) {
     if (popup.id !== undefined) await messenger.windows.remove(popup.id).catch(() => undefined);
@@ -70,7 +70,7 @@ const openInboxWindow = async (): Promise<void> => {
     const bounds = await getWindowBounds();
     await messenger.windows.create({
       type: "popup",
-      url: INBOX_URL,
+      url: "inbox.html",
       ...(bounds ?? { width: 1200, height: 860 }),
     });
     for (const tab of windows.filter((w) => w.type === "normal").flatMap((w) => w.tabs ?? [])) {

@@ -1,6 +1,6 @@
 {
   "name": "neoinbox",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "license": "MPL-2.0",
   "description": "Google Inbox reimplemented as a Thunderbird MailExtension.",
@@ -9,8 +9,8 @@
   "scripts": {
     "dev": "vite build --watch --mode development",
     "build": "vite build",
-    "package": "vite build && rm -f neoinbox.xpi && cd dist && zip -qr ../neoinbox.xpi .",
-    "source-zip": "git diff --quiet HEAD || { echo 'Uncommitted changes: commit first so the source matches the build.' >&2; exit 1; }; rm -f neoinbox-source.zip && git archive --format=zip -o neoinbox-source.zip HEAD",
+    "package": "vite build && rm -f neoinbox.xpi && cd dist && zip -qr ../neoinbox.xpi . -x '*.DS_Store'",
+    "source-zip": "git diff --quiet HEAD || { echo 'Uncommitted changes: commit first so the source matches the build.' >&2; exit 1; }; rm -f neoinbox-source.zip && git archive --format=zip -o neoinbox-source.zip HEAD -- LICENSE PRIVACY.md README.md inbox.html package.json pnpm-lock.yaml public src tsconfig.json vite.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.eval.json",
@@ -37,13 +37,18 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/thunderbird-webext-browser": "^127.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "@vitest/coverage-v8": "^4.1.10",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "fake-indexeddb": "^6.2.5",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.0.1",
     "playwright": "^1.64.0",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7",
-    "vitest": "^4.1.10"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "source-map-js": ">=1.2.2"
+    }
   }
 }

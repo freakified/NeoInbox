@@ -29,7 +29,14 @@ export const RichTextEditor = ({
   // changed from outside (a restored draft, a discard's Undo).
   useLayoutEffect(() => {
     const el = editorRef.current;
-    if (el && el.innerHTML !== html) el.innerHTML = html;
+    if (!el || el.innerHTML === html) return;
+    const target = el as HTMLDivElement & { setHTML?: (input: string) => void };
+    if (target.setHTML) {
+      target.setHTML(html);
+    } else {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      el.replaceChildren(...doc.body.childNodes);
+    }
   }, [editorRef, html]);
 
   const emit = () => {

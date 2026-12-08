@@ -2,16 +2,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { focusedRow, keepFocusAfterRowRemoval, moveRowFocus, rowHeaders } from "./rowNavigation";
 
 const renderRows = (count: number) => {
-  document.body.innerHTML = Array.from(
-    { length: count },
-    // The nested button stands in for the row's hover action strip.
-    (_, i) =>
-      `<div data-row-header tabindex="0" id="row${i}"><button id="child${i}">row ${i}</button></div>`,
-  ).join("");
+  document.body.replaceChildren(
+    ...Array.from({ length: count }, (_, i) => {
+      const row = document.createElement("div");
+      row.setAttribute("data-row-header", "");
+      row.tabIndex = 0;
+      row.id = `row${i}`;
+      // The nested button stands in for the row's hover action strip.
+      const btn = document.createElement("button");
+      btn.id = `child${i}`;
+      btn.textContent = `row ${i}`;
+      row.append(btn);
+      return row;
+    }),
+  );
 };
 
 beforeEach(() => {
-  document.body.innerHTML = "";
+  document.body.replaceChildren();
   // jsdom has no layout, so scrollIntoView is not implemented.
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -54,11 +62,22 @@ describe("moveRowFocus", () => {
   });
 
   it("resolves the row from a control beside its header", () => {
-    document.body.innerHTML = `
-      <div data-row id="outer">
-        <button data-row-header id="outerToggle"></button>
-        <div data-row><button data-row-header id="innerToggle"></button><button id="strip"></button></div>
-      </div>`;
+    const outer = document.createElement("div");
+    outer.setAttribute("data-row", "");
+    outer.id = "outer";
+    const outerToggle = document.createElement("button");
+    outerToggle.setAttribute("data-row-header", "");
+    outerToggle.id = "outerToggle";
+    const inner = document.createElement("div");
+    inner.setAttribute("data-row", "");
+    const innerToggle = document.createElement("button");
+    innerToggle.setAttribute("data-row-header", "");
+    innerToggle.id = "innerToggle";
+    const strip = document.createElement("button");
+    strip.id = "strip";
+    inner.append(innerToggle, strip);
+    outer.append(outerToggle, inner);
+    document.body.replaceChildren(outer);
     document.querySelector<HTMLElement>("#strip")!.focus();
     expect(focusedRow()?.id).toBe("innerToggle");
   });
@@ -99,7 +118,7 @@ describe("keepFocusAfterRowRemoval", () => {
     moveRowFocus(1);
 
     keepFocusAfterRowRemoval();
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     await new Promise(requestAnimationFrame);
 
     expect(rowHeaders()).toHaveLength(0);

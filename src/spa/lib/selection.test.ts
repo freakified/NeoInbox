@@ -4,11 +4,17 @@ import { useSelection } from "./selection";
 const ids = () => [...useSelection.getState().ids].sort();
 
 const rows = (...threadIds: string[]) => {
-  document.body.innerHTML = threadIds.map((id) => `<div data-thread-id="${id}"></div>`).join("");
+  document.body.replaceChildren(
+    ...threadIds.map((id) => {
+      const el = document.createElement("div");
+      el.setAttribute("data-thread-id", id);
+      return el;
+    }),
+  );
 };
 
 beforeEach(() => {
-  document.body.innerHTML = "";
+  document.body.replaceChildren();
   useSelection.setState({ ids: new Set(), anchor: null });
 });
 
