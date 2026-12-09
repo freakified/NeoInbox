@@ -5,8 +5,14 @@ import type { MailStore, PendingReply, StoreGet, StoreSet, ToastRecord } from ".
 import { commitUndoToast, nextToastId, TOAST_LIMIT } from "./toastsSlice";
 
 let composeSeq = 0;
-/** In-flight compose commands → the "Sending…" toast to replace when they end. */
-export const pendingCompose = new Map<string, string | null>();
+export interface PendingComposeEntry {
+  toastId: string | null;
+  /** Undo-send already showed "Sent" during the delay, so skip a second confirmation toast. */
+  quietOnSent?: boolean;
+}
+
+/** In-flight compose commands → how to update toasts when they end. */
+export const pendingCompose = new Map<string, PendingComposeEntry>();
 
 interface QueuedSend {
   requestId: string;
@@ -42,13 +48,8 @@ export const commitQueuedSend = (
   if (!queued) return;
   clearTimeout(queued.timer);
   queuedSends.delete(requestId);
-  pendingCompose.set(requestId, queued.toastId);
-  // Drop the Undo button while Thunderbird actually sends; compose-result will
-  // replace this toast with "Message sent" (or an error).
-  const toasts = get().toasts.map((t) =>
-    t.id === queued.toastId ? { id: t.id, message: t.message } : t,
-  );
-  set({ toasts });
+  pendingCompose.set(requestId, { toastId: null, quietOnSent: true });
+  set({ toasts: get().toasts.filter((t) => t.id !== queued.toastId) });
   send({ type: "compose", requestId, draft: queued.draft, send: true });
 };
 
@@ -101,7 +102,7 @@ export const composeSlice = (
       const toastId = nextToastId();
       const toast: ToastRecord = {
         id: toastId,
-        message: "Sending…",
+        message: "Sent",
         undoSend: { requestId },
       };
       const allToasts = [...get().toasts, toast];
@@ -111,7 +112,7 @@ export const composeSlice = (
         else if (dropped.undoSend) commitQueuedSend(get, set, dropped.undoSend.requestId);
       }
       if (pending) {
-        const reply: PendingReply = { ...pending, requestId, date: Date.now(), status: "sending" };
+        const reply: PendingReply = { ...pending, requestId, date: Date.now(), status: "sent" };
         set({ toasts: newToasts, pendingReplies: [...get().pendingReplies, reply] });
       } else {
         set({ toasts: newToasts });
@@ -131,7 +132,7 @@ export const composeSlice = (
         set({ pendingReplies: [...get().pendingReplies, reply] });
       }
     }
-    pendingCompose.set(requestId, toastId);
+    pendingCompose.set(requestId, { toastId });
     send({ type: "compose", requestId, draft, send: sendNow });
   },
   settlePendingReply: (requestId) => {

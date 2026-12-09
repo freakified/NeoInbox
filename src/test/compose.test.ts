@@ -217,8 +217,9 @@ describe("inline compose", () => {
 
       const undoToast = app.store().toasts.find((t) => t.undoSend);
       expect(undoToast).toBeDefined();
+      expect(undoToast?.message).toBe("Sent");
       expect(app.mail.calls.compose).toEqual([]);
-      expect(app.store().pendingReplies).toHaveLength(1);
+      expect(app.store().pendingReplies).toMatchObject([{ text: "Oops", status: "sent" }]);
 
       app.store().undoToast(undoToast!.id);
       await settle();
@@ -246,11 +247,33 @@ describe("inline compose", () => {
       expect(app.mail.calls.sent).toEqual([]);
 
       app.store().dismissToast(undoToast!.id);
+      expect(app.store().toasts).toEqual([]);
       await waitFor(() => app.mail.calls.sent.length === 1);
       await settle();
 
       expect(onUndo).not.toHaveBeenCalled();
-      expect(toastMessages(app)).toContain("Message sent");
+      expect(app.store().toasts).toEqual([]);
+    });
+
+    it("still reports an error toast if a committed undo-send fails", async () => {
+      const app = await open();
+      app.mail.failNextSend = "SMTP refused";
+      const onUndo = vi.fn();
+
+      app.store().composeMessage(
+        { kind: "new", to: ["bob@example.com"], cc: [], subject: "Hi", text: "Fail" },
+        true,
+        undefined,
+        onUndo,
+      );
+
+      const undoToast = app.store().toasts.find((t) => t.undoSend);
+      app.store().dismissToast(undoToast!.id);
+      await waitFor(() => toastMessages(app).some((m) => m.startsWith("Couldn't send")));
+
+      expect(toastMessages(app)).toContain(
+        "Couldn't send — SMTP refused. It's still open in Thunderbird.",
+      );
     });
 
     it("sends immediately when Undo Send is turned off", async () => {

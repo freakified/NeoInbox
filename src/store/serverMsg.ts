@@ -125,12 +125,16 @@ export const applyServerMsg = (
       return;
     }
     case "compose-result": {
-      const toastId = pendingCompose.get(msg.requestId);
+      const entry = pendingCompose.get(msg.requestId);
       pendingCompose.delete(msg.requestId);
-      const toasts = get().toasts.filter((t) => t.id !== toastId);
+      const toasts = entry?.toastId
+        ? get().toasts.filter((t) => t.id !== entry.toastId)
+        : [...get().toasts];
       const message =
         msg.outcome === "sent"
-          ? "Message sent"
+          ? entry?.quietOnSent
+            ? null
+            : "Message sent"
           : msg.outcome === "failed"
             ? `Couldn't send${msg.error ? ` — ${msg.error}` : ""}. It's still open in Thunderbird.`
             : null;
