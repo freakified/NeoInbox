@@ -292,6 +292,13 @@ export const InlineReply = ({
 
   const [state, setState] = useState<ReplyState | null>(stored);
   const replyToRef = useRef<{ key: MessageKey; value: string | undefined } | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     setState(stored());
@@ -339,7 +346,12 @@ export const InlineReply = ({
     update({ kind: "draft", draftKey: draft.key, value });
   };
 
-  const submit = async (state: ReplyState, send: boolean, identityId: string | undefined) => {
+  const submit = async (
+    state: ReplyState,
+    send: boolean,
+    identityId: string | undefined,
+    wasPoppedOut = false,
+  ) => {
     const target = state.kind === "draft" ? draft : replyTarget;
     // Checked here for a specific message; the background resolves it again.
     const liveId = target ? await liveTbId(target) : null;
@@ -378,6 +390,16 @@ export const InlineReply = ({
             cc: state.value.cc,
             ...body,
           },
+      send
+        ? () => {
+            if (state.kind === "draft") sentDraftKeys.delete(state.draftKey);
+            if (wasPoppedOut || !mountedRef.current) {
+              popOut(state);
+            } else {
+              update(state);
+            }
+          }
+        : undefined,
     );
     if (state.kind === "draft" && send) sentDraftKeys.add(state.draftKey);
     update(null);
@@ -400,7 +422,7 @@ export const InlineReply = ({
       value: st.value,
       identityContext,
       placeholder: st.kind === "forward" ? "Add a note" : "Write your reply",
-      submit: (value, send, identityId) => void submit({ ...st, value }, send, identityId),
+      submit: (value, send, identityId) => void submit({ ...st, value }, send, identityId, true),
       keep: (value) => {
         setUnsent(thread, { ...st, value });
       },

@@ -13,6 +13,24 @@ export interface WindowBounds {
   height: number;
 }
 
+export const INBOX_PAGE = "inbox.html";
+
+/**
+ * Match a tab URL against NeoInbox's own inbox.html, ignoring any hash route
+ * (e.g. `#snoozed`, `#bundle/travel`) or query string.
+ */
+export const isInboxUrl = (
+  url: string | undefined,
+  expectedUrl: string = messenger.runtime.getURL(INBOX_PAGE),
+): boolean => !!url && url.split(/[?#]/, 1)[0] === expectedUrl;
+
+/** Extract the `#...` fragment from a URL, or `""` if none. */
+export const urlHash = (url: string | undefined): string => {
+  if (!url) return "";
+  const idx = url.indexOf("#");
+  return idx === -1 ? "" : url.slice(idx);
+};
+
 export const OPEN_MODE_KEY = "openMode";
 const OPEN_ON_STARTUP_KEY = "openOnStartup";
 const WINDOW_BOUNDS_KEY = "inboxWindowBounds";

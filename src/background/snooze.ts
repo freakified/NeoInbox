@@ -1,7 +1,7 @@
 import { db } from "../store/db";
 import { log } from "../shared/log";
 import type { MessageKey } from "../shared/messageKey";
-import type { RawMessage, SnoozeRecord } from "../shared/types";
+import type { RawMessage, SnoozeRecord, SnoozeWakeAt } from "../shared/types";
 import {
   archiveFolderIdsForAccount,
   findByHeaderMessageIdInFolder,
@@ -35,7 +35,7 @@ export const snoozeAlarmName = (messageKey: MessageKey): string =>
  * under its inbox key, flagged snoozed, so Snoozed can list it and the wake
  * knows what to put back.
  */
-export const snoozeMessage = async (messageKey: MessageKey, wakeAt: number): Promise<void> => {
+export const snoozeMessage = async (messageKey: MessageKey, wakeAt: SnoozeWakeAt): Promise<void> => {
   const row = await db.messages.get(messageKey);
   if (!row) throw new Error("Snoozed message is not cached");
 
@@ -68,7 +68,11 @@ export const snoozeMessage = async (messageKey: MessageKey, wakeAt: number): Pro
     throw e;
   }
 
-  await messenger.alarms.create(snoozeAlarmName(messageKey), { when: wakeAt });
+  if (wakeAt !== null) {
+    await messenger.alarms.create(snoozeAlarmName(messageKey), { when: wakeAt });
+  } else {
+    await messenger.alarms.clear(snoozeAlarmName(messageKey));
+  }
 }
 
 export type WakeReason = "alarm" | "unsnooze" | "reply";
@@ -126,7 +130,9 @@ export const wakeSnoozedMessage = async (
     const raw = headerToRawMessage(restoredHeader, "inbox");
     const body = await loadMessageBody(raw.tbId);
     applyClassification(raw, await classifyMessage(restoredHeader, body));
-    if (reason === "alarm") await setResurfaced(pinKeyOf(raw), record.wakeAt, true);
+    if (reason === "alarm" && record.wakeAt !== null) {
+      await setResurfaced(pinKeyOf(raw), record.wakeAt, true);
+    }
     await applyLocalState(raw);
     await applyMessageDetails(raw, undefined, body);
     // Back in its origin folder, the message normally gets its old key

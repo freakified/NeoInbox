@@ -1,3 +1,4 @@
+import { cancelQueuedSend, commitQueuedSend } from "./composeSlice";
 import { flushDelta } from "./deltas";
 import { send } from "./portClient";
 import type { MailStore, StoreGet, StoreSet, ToastRecord } from "./storeTypes";
@@ -77,12 +78,16 @@ export const toastsSlice = (
   },
   undoToast: (toastId) => {
     flushDelta(set, get);
+    const toast = get().toasts.find((t) => t.id === toastId);
+    if (toast?.undoSend) {
+      cancelQueuedSend(get, set, toast.undoSend.requestId);
+      return;
+    }
     const timer = undoTimers.get(toastId);
     if (timer !== undefined) {
       clearTimeout(timer);
       undoTimers.delete(toastId);
     }
-    const toast = get().toasts.find((t) => t.id === toastId);
     if (toast?.undo) {
       const pending = { ...get().pendingOps };
       const map = { ...get().messagesByKey };
@@ -101,6 +106,8 @@ export const toastsSlice = (
     const toast = get().toasts.find((t) => t.id === toastId);
     if (toast?.undo) {
       commitUndoToast(get, set, toastId);
+    } else if (toast?.undoSend) {
+      commitQueuedSend(get, set, toast.undoSend.requestId);
     } else {
       set({ toasts: get().toasts.filter((t) => t.id !== toastId) });
     }

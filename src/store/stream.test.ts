@@ -284,6 +284,38 @@ describe("reminders", () => {
     expect(kinds(stream([], { type: "snoozed" }, ...args))).toEqual(["reminder"]);
   });
 
+  it("places someday threads and reminders in a Someday section at the end", () => {
+    const timed = msg({ subject: "Timed", snoozed: true, date: NOW - 3 * MINUTE });
+    const somedayOld = msg({ subject: "Someday old", snoozed: true, date: NOW - 10 * MINUTE });
+    const somedayNew = msg({ subject: "Someday new", snoozed: true, date: NOW - MINUTE });
+    const somedayRem = reminder({ text: "Read later", snoozeWakeAt: null, createdAt: NOW - 5 * MINUTE });
+
+    const snoozes: Record<string, SnoozeRecord> = {
+      [timed.key]: { messageKey: timed.key, wakeAt: NOW + 10 * MINUTE } as SnoozeRecord,
+      [somedayOld.key]: { messageKey: somedayOld.key, wakeAt: null } as SnoozeRecord,
+      [somedayNew.key]: { messageKey: somedayNew.key, wakeAt: null } as SnoozeRecord,
+    };
+
+    const snoozedStream = stream(
+      [timed, somedayOld, somedayNew],
+      { type: "snoozed" },
+      snoozes,
+      false,
+      { [somedayRem.id]: somedayRem },
+    );
+    expect(snoozedStream.sections.map((sec) => sec.label)).toEqual(["Today", "Someday"]);
+    const somedayItems = snoozedStream.sections[1]!.items;
+    expect(
+      somedayItems.map((i) => (i.type === "thread" ? i.thread.subject : i.type === "reminder" ? i.reminder.text : "")),
+    ).toEqual(["Someday new", "Read later", "Someday old"]);
+
+    const remStream = stream([], { type: "reminders" }, {}, false, {
+      [somedayRem.id]: somedayRem,
+    });
+    expect(remStream.sections.map((sec) => sec.label)).toEqual(["Someday"]);
+    expect(kinds(stream([], { type: "inbox" }, {}, false, { [somedayRem.id]: somedayRem }))).toEqual([]);
+  });
+
   it("shows completed reminders in the done view only", () => {
     const r = reminder({ status: "done", doneAt: NOW - MINUTE });
     const args = [{}, false, { [r.id]: r }] as const;

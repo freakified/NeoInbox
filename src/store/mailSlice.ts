@@ -1,3 +1,4 @@
+import { commitQueuedSend } from "./composeSlice";
 import { flushDelta } from "./deltas";
 import { send } from "./portClient";
 import type { MailStore, StoreGet, StoreSet, ToastRecord } from "./storeTypes";
@@ -47,6 +48,7 @@ const removeWithUndo = (
   const newToasts = allToasts.slice(-TOAST_LIMIT);
   for (const dropped of allToasts.slice(0, allToasts.length - TOAST_LIMIT)) {
     if (dropped.undo) commitUndoToast(get, set, dropped.id);
+    else if (dropped.undoSend) commitQueuedSend(get, set, dropped.undoSend.requestId);
   }
   set({ messagesByKey: map, pendingOps: pending, toasts: newToasts });
   const timer = setTimeout(() => commitUndoToast(get, set, toastId), UNDO_TIMEOUT_MS);

@@ -5,6 +5,7 @@ import type {
   CustomBundleRecord,
   Delta,
   RouteRuleRecord,
+  SnoozeWakeAt,
   TripMembershipRecord,
   TripRecord,
 } from "./types";
@@ -28,7 +29,7 @@ export type ClientMsg =
   | { type: "hello" }
   | { type: "pin"; messageKey: MessageKey; pinned: boolean }
   | { type: "done"; messageKey: MessageKey }
-  | { type: "snooze"; messageKey: MessageKey; wakeAt: number }
+  | { type: "snooze"; messageKey: MessageKey; wakeAt: SnoozeWakeAt }
   | { type: "unsnooze"; messageKey: MessageKey }
   | { type: "trash"; messageKey: MessageKey }
   /** Report spam: move to the account's Junk folder and flag it as junk. */

@@ -1,6 +1,7 @@
 import { version } from "../../../package.json";
 import { log } from "../../shared/log";
 
+export const WEBSITE_URL = "https://neoinbox.freakified.net";
 export const REPO_URL = "https://github.com/freakified/NeoInbox";
 export const NEW_ISSUE_URL = `${REPO_URL}/issues/new`;
 

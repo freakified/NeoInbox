@@ -107,6 +107,8 @@ export interface RawMessage {
   classifierVersion?: number;
 }
 
+export type SnoozeWakeAt = number | null;
+
 export interface Thread {
   id: string;
   subject: string;
@@ -118,7 +120,7 @@ export interface Thread {
   category: Category | null;
   accountId: string;
   hasMe: boolean;
-  snoozeDueAt?: number;
+  snoozeDueAt?: SnoozeWakeAt;
   /** Set when the thread's stream position comes from a snooze wake rather than a new message. */
   resurfacedAt?: number;
   /** The snooze ran its course (not unsnoozed by hand); rows then say "Snoozed … ago". */
@@ -142,8 +144,8 @@ export interface ReminderRecord {
    * was no account at all; it then shows in every account.
    */
   accountId?: string;
-  /** When a snoozed reminder returns to the inbox; unset = not snoozed. */
-  snoozeWakeAt?: number;
+  /** When a snoozed reminder returns to the inbox; null = someday (no timer), unset = not snoozed. */
+  snoozeWakeAt?: SnoozeWakeAt;
   /** Set when the reminder's stream position comes from a snooze wake. */
   resurfacedAt?: number;
   /** The snooze ran its course (not unsnoozed by hand); rows then say "Snoozed … ago". */
@@ -290,7 +292,8 @@ export interface SnoozeRecord {
    * in the archive, so Snoozed and the wake both find it by this.
    */
   messageKey: MessageKey;
-  wakeAt: number;
+  /** Epoch ms when the snooze wakes, or null for "Someday" (no wake timer). */
+  wakeAt: SnoozeWakeAt;
   originFolderId: string;
   originAccountId: string;
   headerMessageId: string;

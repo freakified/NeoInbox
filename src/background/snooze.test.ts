@@ -93,4 +93,26 @@ describe("snooze wake", () => {
     expect(await app.db.resurfaced.count()).toBe(0);
     expect(firstThreadSubject(app)).not.toBe(oldest.subject);
   });
+
+  it("snoozes a thread until someday without creating a wake alarm, and unsnoozes cleanly", async () => {
+    app = await boot(shapes.standard(many(3, personalMail)));
+    await app.store().init();
+    await app.backfill.runBackfill();
+    await settle();
+
+    const oldest = Object.values(app.store().messagesByKey).sort((a, b) => a.date - b.date)[0]!;
+    app.store().snoozeThread([oldest.key], null);
+    await settle();
+
+    const record = await app.db.snoozes.get(oldest.key);
+    expect(record?.wakeAt).toBeNull();
+    expect(app.store().messagesByKey[oldest.key]?.snoozed).toBe(true);
+    expect(app.mail.alarmsCreated.size).toBe(0);
+
+    app.store().unsnoozeThread([oldest.key]);
+    await settle();
+
+    expect(await app.db.snoozes.get(oldest.key)).toBeUndefined();
+    expect(app.store().messagesByKey[oldest.key]?.snoozed).toBe(false);
+  });
 });

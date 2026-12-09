@@ -16,6 +16,7 @@ import type {
   ReminderRecord,
   RouteRuleRecord,
   SnoozeRecord,
+  SnoozeWakeAt,
   Thread,
   TripMembershipRecord,
   TripRecord,
@@ -32,7 +33,7 @@ export type ConnectionState = "connected" | "reconnecting";
 
 export type PendingOp =
   | { kind: "done"; message: RawMessage }
-  | { kind: "snooze"; message: RawMessage; wakeAt: number }
+  | { kind: "snooze"; message: RawMessage; wakeAt: SnoozeWakeAt }
   | { kind: "unsnooze"; message: RawMessage; snooze?: SnoozeRecord }
   | { kind: "trash"; message: RawMessage }
   | { kind: "spam"; message: RawMessage }
@@ -64,8 +65,10 @@ export interface PendingReply {
 export interface ToastRecord {
   id: string;
   message: string;
-  retry?: { kind: FailedCommand; messageKey: MessageKey; wakeAt?: number };
+  retry?: { kind: FailedCommand; messageKey: MessageKey; wakeAt?: SnoozeWakeAt };
   undo?: { messageKeys: MessageKey[]; kind: "done" | "trash" | "spam" };
+  /** Queued send waiting out the Undo Send delay before handing off to Thunderbird. */
+  undoSend?: { requestId: string };
   actions?: ToastAction[];
   /** Updated in place while work runs; never auto-dismissed, removed when it ends. */
   progress?: boolean;
@@ -140,7 +143,7 @@ export interface MailStore {
   searchMail: (query: string) => Promise<void>;
   pin: (messageKey: MessageKey, pinned: boolean) => void;
   doneThread: (messageKeys: MessageKey[]) => void;
-  snoozeThread: (messageKeys: MessageKey[], wakeAt: number) => void;
+  snoozeThread: (messageKeys: MessageKey[], wakeAt: SnoozeWakeAt) => void;
   unsnoozeThread: (messageKeys: MessageKey[]) => void;
   trashThread: (messageKeys: MessageKey[]) => void;
   /** Report spam: like trash, but into the account's Junk folder. */
@@ -156,10 +159,10 @@ export interface MailStore {
    * A new reminder in the account shown (the default account when every
    * account is shown), optionally pinned or snoozed from the start.
    */
-  createReminder: (text: string, options?: { pinned?: boolean; snoozeWakeAt?: number }) => Promise<void>;
+  createReminder: (text: string, options?: { pinned?: boolean; snoozeWakeAt?: SnoozeWakeAt }) => Promise<void>;
   updateReminderText: (id: string, text: string) => void;
   setReminderPinned: (id: string, pinned: boolean) => void;
-  snoozeReminder: (id: string, wakeAt: number) => void;
+  snoozeReminder: (id: string, wakeAt: SnoozeWakeAt) => void;
   unsnoozeReminder: (id: string) => void;
   doneReminder: (id: string) => void;
   restoreReminder: (id: string) => void;
@@ -210,6 +213,11 @@ export interface MailStore {
     draft: ComposeDraft,
     send: boolean,
     pending?: Omit<PendingReply, "requestId" | "date" | "status">,
+    /**
+     * When provided and Undo Send is enabled, holds the send briefly so the
+     * user can cancel it before Thunderbird is called; invoked on Undo.
+     */
+    onUndo?: () => void,
   ) => void;
   /** The reply's Sent copy has shown up in its thread (or never will). */
   settlePendingReply: (requestId: string) => void;

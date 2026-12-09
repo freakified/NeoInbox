@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { version } from "../../../package.json";
-import { REPO_URL, openExternal, openNewIssue } from "../lib/external";
+import { REPO_URL, WEBSITE_URL, openExternal, openNewIssue } from "../lib/external";
 import { Icon } from "./Icon";
 import s from "./AboutDialog.module.css";
 
@@ -32,6 +32,9 @@ export const AboutDialog = ({ onClose }: { onClose: () => void }) => {
           The Google Inbox experience, reimplemented as a Thunderbird extension. Finally relive the glory days, with any email account!
         </p>
         <div className={s.links}>
+          <button type="button" className={s.link} onClick={() => openExternal(WEBSITE_URL)}>
+            Website
+          </button>
           <button type="button" className={s.link} onClick={() => openExternal(REPO_URL)}>
             Source code
           </button>

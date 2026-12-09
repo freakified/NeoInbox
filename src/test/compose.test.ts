@@ -2,8 +2,9 @@
  * Inline compose through the full loop: SPA store → port → background →
  * (fake) Thunderbird compose window → result toast back in the SPA.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComposeDraft } from "../shared/compose";
+import { setUndoSendSeconds, DEFAULT_UNDO_SEND_SECONDS } from "../spa/lib/undoSendPrefs";
 import { settle, waitFor } from "./fakeMessenger";
 import { boot, type Booted } from "./boot";
 import { DRAFTS, INBOX, personalMail, shapes } from "./fixtures";
@@ -180,6 +181,93 @@ describe("inline compose", () => {
 
       app.store().composeMessage(reply(app.mail.keyOf(id)), false, pending);
       expect(app.store().pendingReplies).toEqual([]);
+    });
+  });
+
+  describe("undo send", () => {
+    afterEach(() => {
+      setUndoSendSeconds(DEFAULT_UNDO_SEND_SECONDS);
+    });
+
+    it("holds the send and cancels it without calling Thunderbird when Undo is clicked", async () => {
+      const app = await open();
+      const id = await app.mail.deliver(INBOX, personalMail());
+      await settle();
+      const onUndo = vi.fn();
+
+      app.store().composeMessage(
+        {
+          kind: "reply",
+          messageKey: app.mail.keyOf(id),
+          to: ["Alex <alex@example.com>"],
+          cc: [],
+          text: "Oops",
+        },
+        true,
+        {
+          threadId: "t1",
+          knownKeys: [],
+          author: "Me <me@example.com>",
+          to: ["Alex <alex@example.com>"],
+          cc: [],
+          text: "Oops",
+        },
+        onUndo,
+      );
+
+      const undoToast = app.store().toasts.find((t) => t.undoSend);
+      expect(undoToast).toBeDefined();
+      expect(app.mail.calls.compose).toEqual([]);
+      expect(app.store().pendingReplies).toHaveLength(1);
+
+      app.store().undoToast(undoToast!.id);
+      await settle();
+
+      expect(onUndo).toHaveBeenCalledTimes(1);
+      expect(app.mail.calls.compose).toEqual([]);
+      expect(app.mail.calls.sent).toEqual([]);
+      expect(app.store().pendingReplies).toEqual([]);
+      expect(app.store().toasts).toEqual([]);
+    });
+
+    it("commits the queued send immediately when the toast is dismissed", async () => {
+      const app = await open();
+      const onUndo = vi.fn();
+
+      app.store().composeMessage(
+        { kind: "new", to: ["bob@example.com"], cc: [], subject: "Hi", text: "Send now" },
+        true,
+        undefined,
+        onUndo,
+      );
+
+      const undoToast = app.store().toasts.find((t) => t.undoSend);
+      expect(undoToast).toBeDefined();
+      expect(app.mail.calls.sent).toEqual([]);
+
+      app.store().dismissToast(undoToast!.id);
+      await waitFor(() => app.mail.calls.sent.length === 1);
+      await settle();
+
+      expect(onUndo).not.toHaveBeenCalled();
+      expect(toastMessages(app)).toContain("Message sent");
+    });
+
+    it("sends immediately when Undo Send is turned off", async () => {
+      setUndoSendSeconds(0);
+      const app = await open();
+      const onUndo = vi.fn();
+
+      app.store().composeMessage(
+        { kind: "new", to: ["bob@example.com"], cc: [], subject: "Hi", text: "Immediate" },
+        true,
+        undefined,
+        onUndo,
+      );
+
+      expect(app.store().toasts.some((t) => t.undoSend)).toBe(false);
+      await waitFor(() => app.mail.calls.sent.length === 1);
+      expect(onUndo).not.toHaveBeenCalled();
     });
   });
 });

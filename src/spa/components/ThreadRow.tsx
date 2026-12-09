@@ -2,11 +2,11 @@ import { clsx } from "clsx";
 import type { RawMessage, Thread } from "../../shared/types";
 import { useMailStore } from "../../store/mailStore";
 import { avatarColor, senderInitial, senderName, threadAvatarAddress } from "../lib/avatar";
-import { formatDate, formatTimeAgo } from "../lib/dateBucket";
+import { formatTimeAgo } from "../lib/dateBucket";
 import { overlayIsOpen } from "../lib/overlays";
 import { keepFocusAfterRowRemoval } from "../lib/rowNavigation";
 import { useIsSelected, useSelection, useSelectionActive } from "../lib/selection";
-import { formatSnoozeToastTime } from "../lib/snoozePresets";
+import { formatSnoozeDue, formatSnoozeToastTime } from "../lib/snoozePresets";
 import { focusToggleAfterChange } from "../lib/toggleFocus";
 import { useThreadActions } from "../lib/useThreadActions";
 import { ActionStrip } from "./ActionStrip";
@@ -93,13 +93,13 @@ export const ThreadRow = ({
     !t.messages.some((m) => m.origin === "inbox");
   // A resting snooze shows when it wakes in the date slot; once it has woken,
   // Inbox says so on a line under the subject instead.
-  const snoozeInfo = t.snoozeDueAt ? (
+  const snoozeInfo = t.snoozeDueAt !== undefined ? (
     <span className={s.snoozeDue}>
-      <span>{formatDate(t.snoozeDueAt)}</span>
+      <span>{formatSnoozeDue(t.snoozeDueAt)}</span>
       <Icon name="schedule" className={s.snoozeIcon} />
     </span>
   ) : null;
-  const woke = !t.snoozeDueAt && t.resurfacedAt && t.snoozeExpired ? (
+  const woke = t.snoozeDueAt === undefined && t.resurfacedAt && t.snoozeExpired ? (
     <span title={`Snoozed until ${formatSnoozeToastTime(t.resurfacedAt)}`}>
       Snoozed {formatTimeAgo(t.resurfacedAt)}
     </span>
@@ -118,7 +118,8 @@ export const ThreadRow = ({
     t.unreadCount > 0 && "unread",
     t.pinned && "pinned",
     isDone && "done",
-    t.snoozeDueAt && `snoozed until ${formatDate(t.snoozeDueAt)}`,
+    t.snoozeDueAt !== undefined &&
+      `snoozed until ${t.snoozeDueAt === null ? "someday" : formatSnoozeDue(t.snoozeDueAt)}`,
     attachmentRefs.length > 0 && "has attachments",
   ].filter(Boolean).join(", ");
 

@@ -185,7 +185,7 @@ export const BuiltinBundleEditor = ({
           <p className={s.editorDesc}>
             {category === "personal"
               ? "Messages matching the rules added here will never be bundled."
-              : "Messages matching the rules addded here will be sent to this bundle."}
+              : "Messages matching the rules added here will be sent to this bundle."}
           </p>
         </div>
       </div>

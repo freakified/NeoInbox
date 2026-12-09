@@ -43,7 +43,7 @@ export const remindersSlice = (
       status: "active",
       pinned: options?.pinned ?? false,
       ...(accountId ? { accountId } : {}),
-      ...(options?.snoozeWakeAt ? { snoozeWakeAt: options.snoozeWakeAt } : {}),
+      ...(options?.snoozeWakeAt !== undefined ? { snoozeWakeAt: options.snoozeWakeAt } : {}),
     };
     set({ remindersById: { ...get().remindersById, [record.id]: record } });
     persistReminder(record);
@@ -129,12 +129,16 @@ export const remindersSlice = (
     const now = Date.now();
     const map = get().remindersById;
     const due = Object.values(map).filter(
-      (r) => r.snoozeWakeAt !== undefined && r.snoozeWakeAt <= now,
+      (r) => typeof r.snoozeWakeAt === "number" && r.snoozeWakeAt <= now,
     );
     if (!due.length) return;
     const next = { ...map };
     for (const r of due) {
-      const woken: ReminderRecord = { ...r, resurfacedAt: r.snoozeWakeAt, snoozeExpired: true };
+      const woken: ReminderRecord = {
+        ...r,
+        resurfacedAt: r.snoozeWakeAt as number,
+        snoozeExpired: true,
+      };
       delete woken.snoozeWakeAt;
       next[r.id] = woken;
       persistReminder(woken);

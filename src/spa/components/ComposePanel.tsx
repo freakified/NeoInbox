@@ -83,6 +83,7 @@ export const ComposePanel = ({
       onClose();
       return;
     }
+    const previous = value;
     composeMessage(
       {
         kind: "new",
@@ -93,6 +94,13 @@ export const ComposePanel = ({
         ...composerBody(value),
       },
       send,
+      undefined,
+      send
+        ? () => {
+            unsentNewMessage = previous;
+            onReopen?.();
+          }
+        : undefined,
     );
     unsentNewMessage = null;
     onClose();

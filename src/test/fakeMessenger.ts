@@ -777,6 +777,8 @@ export class FakeMessenger {
     onStartup: new Event<[]>(),
     onInstalled: new Event<[{ reason: string }]>(),
     onConnect: new Event<[FakePort]>(),
+    getURL: (path: string): string =>
+      `${typeof location !== "undefined" ? location.origin : "moz-extension://neoinbox"}/${path.replace(/^\/+/, "")}`,
     connect: ({ name }: { name: string }): FakePort => {
       const { client, server } = linkPorts(name);
       this.ports.push(client);

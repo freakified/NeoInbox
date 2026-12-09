@@ -15,7 +15,7 @@ export const Toaster = () => {
     // Undo toasts are dismissed by the store's commit timer, and progress
     // toasts by the work finishing; skip them here.
     const timers = toasts
-      .filter((t) => !t.undo && !t.progress)
+      .filter((t) => !t.undo && !t.undoSend && !t.progress)
       .map((t) => window.setTimeout(() => dismissToast(t.id), AUTO_DISMISS_MS));
     return () => {
       for (const id of timers) window.clearTimeout(id);
@@ -43,7 +43,7 @@ export const Toaster = () => {
           {toasts.map((t) => (
             <div key={t.id} className={s.toast}>
               <span className={s.message}>{t.message}</span>
-              {t.undo && (
+              {(t.undo || t.undoSend) && (
                 <button
                   type="button"
                   className={s.action}

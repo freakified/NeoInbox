@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { SnoozeWakeAt } from "../../shared/types";
 import {
   defaultCustomSnooze,
   formatSnoozeOptionTime,
@@ -47,7 +48,7 @@ export const SnoozeMenu = ({
   triggerClassName,
   iconClassName,
 }: {
-  onChoose: (wakeAt: number) => void;
+  onChoose: (wakeAt: SnoozeWakeAt) => void;
   /** Restyles the trigger for a different surface, such as the selection bar. */
   triggerClassName?: string;
   iconClassName?: string;
@@ -118,7 +119,7 @@ export const SnoozeMenu = ({
     layoutKey: picking,
   });
 
-  const choose = (wakeAt: number) => {
+  const choose = (wakeAt: SnoozeWakeAt) => {
     close();
     onChoose(wakeAt);
   };
@@ -184,6 +185,18 @@ export const SnoozeMenu = ({
                     <span className={s.optionTime}>{formatSnoozeOptionTime(wakeAt)}</span>
                   </button>
                 ))}
+                <button
+                  className={s.option}
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    choose(null);
+                  }}
+                >
+                  <Icon name="looks" className={s.optionIcon} />
+                  <span className={s.optionLabel}>Someday</span>
+                </button>
                 <div className={s.divider} role="separator" />
                 <button
                   className={clsx(s.option, s.lastOption)}

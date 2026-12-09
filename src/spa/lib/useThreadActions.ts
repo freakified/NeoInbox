@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Thread } from "../../shared/types";
+import type { SnoozeWakeAt, Thread } from "../../shared/types";
 import { useMailStore } from "../../store/mailStore";
 import { useBulkActions } from "../components/BulkActionConfirm";
 import { formatSnoozeToastTime, snoozePresets } from "./snoozePresets";
@@ -18,11 +18,11 @@ export interface ThreadActions {
   isDone: boolean;
   /** Snoozed: its clock shows orange and unsnoozes. */
   isSnoozed: boolean;
-  /** When the snooze wakes (the earliest, if its messages differ). */
-  snoozeWakeAt?: number;
+  /** When the snooze wakes (the earliest, if its messages differ), or null for someday. */
+  snoozeWakeAt?: SnoozeWakeAt;
   togglePin: () => void;
   done: () => void;
-  snooze: (wakeAt: number) => void;
+  snooze: (wakeAt: SnoozeWakeAt) => void;
   /** Keyboard's `s`: the menu's default landing spot, tomorrow at 8 AM. */
   snoozeDefault: () => void;
   unsnooze: () => void;
@@ -51,12 +51,16 @@ export const useThreadActions = (thread: Thread): ThreadActions => {
       .filter((m) => m.origin === "done")
       .map((m) => m.key);
     const snoozedMessageKeys = thread.messages.filter((m) => m.snoozed).map((m) => m.key);
-    const snoozeWakeAt = snoozedMessageKeys
+    const snoozedWakeAts = snoozedMessageKeys
       .map((key) => snoozesByKey[key]?.wakeAt)
+      .filter((wakeAt): wakeAt is SnoozeWakeAt => wakeAt !== undefined);
+    const earliestTimed = snoozedWakeAts
       .filter((wakeAt): wakeAt is number => typeof wakeAt === "number")
       .sort((a, b) => a - b)[0];
+    const snoozeWakeAt: SnoozeWakeAt | undefined =
+      earliestTimed !== undefined ? earliestTimed : snoozedWakeAts.length > 0 ? null : undefined;
 
-    const snooze = (wakeAt: number) => {
+    const snooze = (wakeAt: SnoozeWakeAt) => {
       snoozeThread(inboxMessageKeys, wakeAt);
       notify(`Snoozed until ${formatSnoozeToastTime(wakeAt)}`);
     };

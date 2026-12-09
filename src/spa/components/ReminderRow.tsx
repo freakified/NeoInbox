@@ -2,8 +2,8 @@ import { clsx } from "clsx";
 import { useState } from "react";
 import type { ReminderRecord } from "../../shared/types";
 import { useMailStore } from "../../store/mailStore";
-import { formatDate, formatTimeAgo } from "../lib/dateBucket";
-import { formatSnoozeToastTime } from "../lib/snoozePresets";
+import { formatTimeAgo } from "../lib/dateBucket";
+import { formatSnoozeDue, formatSnoozeToastTime } from "../lib/snoozePresets";
 import strip from "./ActionStrip.module.css";
 import { Highlight } from "./Highlight";
 import { Icon } from "./Icon";
@@ -102,7 +102,7 @@ export const ReminderRow = ({ reminder }: { reminder: ReminderRecord }) => {
 
   const baseDate = reminder.snoozeWakeAt !== undefined ? (
     <span className={s.snoozeDue}>
-      <span>{formatDate(reminder.snoozeWakeAt)}</span>
+      <span>{formatSnoozeDue(reminder.snoozeWakeAt)}</span>
       <Icon name="schedule" className={s.snoozeIcon} />
     </span>
   ) : null;
@@ -139,7 +139,7 @@ export const ReminderRow = ({ reminder }: { reminder: ReminderRecord }) => {
           [
             reminder.pinned && "pinned",
             reminder.snoozeWakeAt !== undefined &&
-              `snoozed until ${formatDate(reminder.snoozeWakeAt)}`,
+              `snoozed until ${reminder.snoozeWakeAt === null ? "someday" : formatSnoozeDue(reminder.snoozeWakeAt)}`,
           ].filter(Boolean).join(", ") || undefined
         }
         onClick={() => setEditing(true)}

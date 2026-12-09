@@ -7,6 +7,7 @@ import type {
   RawMessage,
   ReminderRecord,
   SnoozeRecord,
+  SnoozeWakeAt,
   Thread,
   TripMembershipRecord,
   TripRecord,
@@ -87,14 +88,14 @@ const reminderDateForView = (
     return r.resurfacedAt ?? r.createdAt;
   }
   if (view.type === "snoozed") {
-    return r.status === "active" && snoozed ? r.snoozeWakeAt! : null;
+    return r.status === "active" && snoozed ? (r.snoozeWakeAt ?? r.createdAt) : null;
   }
   if (view.type === "done") {
     return r.status === "done" ? r.doneAt ?? r.createdAt : null;
   }
   if (view.type === "reminders") {
     if (r.status !== "active") return null;
-    return snoozed ? r.snoozeWakeAt! : r.resurfacedAt ?? r.createdAt;
+    return snoozed ? (r.snoozeWakeAt ?? r.createdAt) : r.resurfacedAt ?? r.createdAt;
   }
   if (view.type === "search") {
     if (!textMatches(view.query, r.text)) return null;
@@ -161,13 +162,18 @@ export const deriveStream = (
   if (view.type === "snoozed") {
     threads = threads
       .map((thread) => {
-        const dueAt = thread.messages
+        const wakeAts = thread.messages
           .map((m) => snoozesByKey[m.key]?.wakeAt)
+          .filter((wakeAt): wakeAt is SnoozeWakeAt => wakeAt !== undefined);
+        if (!wakeAts.length) return thread;
+        const timed = wakeAts
           .filter((wakeAt): wakeAt is number => typeof wakeAt === "number")
           .sort((a, b) => a - b)[0];
-        return dueAt ? { ...thread, latestDate: dueAt, snoozeDueAt: dueAt } : thread;
+        return timed !== undefined
+          ? { ...thread, latestDate: timed, snoozeDueAt: timed }
+          : { ...thread, snoozeDueAt: null };
       })
-      .filter((thread) => typeof thread.snoozeDueAt === "number");
+      .filter((thread) => thread.snoozeDueAt !== undefined);
   }
   if (view.type === "search") {
     const matches = messageMatcher(view.query);
@@ -302,11 +308,17 @@ export const deriveStream = (
     return { sections, threadCount: tripItems.length, view };
   }
 
+  const isSomeday = (item: StreamItem): boolean =>
+    (item.type === "thread" && item.thread.snoozeDueAt === null) ||
+    (item.type === "reminder" && item.reminder.snoozeWakeAt === null);
+
   const byBucket = new Map<string, StreamItem[]>();
   for (const item of items) {
-    // The reminders view mixes past items with future (snoozed) ones.
-    const label =
-      view.type === "snoozed" || (view.type === "reminders" && item.date > now)
+    // The reminders view mixes past items with future (snoozed) ones;
+    // "Someday" items have no wake time and sit in their own section at the end.
+    const label = isSomeday(item)
+      ? "Someday"
+      : view.type === "snoozed" || (view.type === "reminders" && item.date > now)
         ? futureDateBucket(item.date)
         : dateBucket(item.date);
     let arr = byBucket.get(label);
@@ -319,10 +331,16 @@ export const deriveStream = (
 
   const sections: StreamSection[] = [];
   for (const [label, sectionItems] of byBucket) {
-    sections.push({ label, items: sectionItems });
+    // Inside "Someday", newest items sit first (unlike dated snooze sections,
+    // which are ordered soonest-first).
+    const ordered =
+      label === "Someday" ? [...sectionItems].sort((a, b) => b.date - a.date) : sectionItems;
+    sections.push({ label, items: ordered });
   }
 
   sections.sort((a, b) => {
+    if (a.label === "Someday" && b.label !== "Someday") return 1;
+    if (b.label === "Someday" && a.label !== "Someday") return -1;
     const order = compareSection(a.label, b.label);
     if (order !== 0) return order;
     const aDate = a.items[0]?.date ?? 0;

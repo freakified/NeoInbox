@@ -1,3 +1,5 @@
+import type { SnoozeWakeAt } from "../../shared/types";
+import { formatDate } from "./dateBucket";
 import {
   getLastCustomSnooze,
   SNOOZE_PREFS,
@@ -125,7 +127,8 @@ export const formatSnoozeOptionTime = (wakeAt: number): string => {
   return `${weekday}, ${time}`;
 };
 
-export const formatSnoozeToastTime = (wakeAt: number): string => {
+export const formatSnoozeToastTime = (wakeAt: SnoozeWakeAt): string => {
+  if (wakeAt === null) return "someday";
   // Past a week the weekday alone is ambiguous.
   const farOff = Math.abs(wakeAt - Date.now()) > 6 * 24 * 60 * 60 * 1000;
   return new Intl.DateTimeFormat(undefined, {
@@ -134,3 +137,6 @@ export const formatSnoozeToastTime = (wakeAt: number): string => {
     minute: "2-digit",
   }).format(new Date(wakeAt));
 };
+
+export const formatSnoozeDue = (wakeAt: SnoozeWakeAt): string =>
+  wakeAt === null ? "Someday" : formatDate(wakeAt);

@@ -61,7 +61,7 @@ export const ReminderComposer = ({
     if (reminder) {
       updateReminderText(reminder.id, text);
       if (pinned !== reminder.pinned) setReminderPinned(reminder.id, pinned);
-      if (snoozeWakeAt && snoozeWakeAt !== reminder.snoozeWakeAt) {
+      if (snoozeWakeAt !== undefined && snoozeWakeAt !== reminder.snoozeWakeAt) {
         snoozeReminder(reminder.id, snoozeWakeAt);
       }
     } else {
@@ -113,12 +113,14 @@ export const ReminderComposer = ({
             }}
             autoFocus
           />
-          {snoozeWakeAt && (
-            <span className={s.snoozeLabel}>{formatSnoozeToastTime(snoozeWakeAt)}</span>
+          {snoozeWakeAt !== undefined && (
+            <span className={s.snoozeLabel}>
+              {snoozeWakeAt === null ? "Someday" : formatSnoozeToastTime(snoozeWakeAt)}
+            </span>
           )}
           <SnoozeMenu
             onChoose={setSnoozeWakeAt}
-            iconClassName={clsx(s.actionIcon, snoozeWakeAt && s.snoozeIconSet)}
+            iconClassName={clsx(s.actionIcon, snoozeWakeAt !== undefined && s.snoozeIconSet)}
           />
           <button
             type="button"

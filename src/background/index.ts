@@ -12,11 +12,17 @@ import { installSampleDump } from "./sampleDump";
 import { db } from "../store/db";
 import { invalidateFolderCache } from "../shared/folders";
 import { log } from "../shared/log";
-import { getOpenMode, getOpenOnStartup, getWindowBounds, OPEN_MODE_KEY } from "../shared/openMode";
+import {
+  getOpenMode,
+  getOpenOnStartup,
+  getWindowBounds,
+  INBOX_PAGE,
+  isInboxUrl,
+  OPEN_MODE_KEY,
+  urlHash,
+} from "../shared/openMode";
 
-const INBOX_URL = "inbox.html";
-
-const isInboxTab = (tab: messenger.tabs.Tab): boolean => !!tab.url?.endsWith(`/${INBOX_URL}`);
+const isInboxTab = (tab: messenger.tabs.Tab): boolean => isInboxUrl(tab.url);
 
 const focusWindow = async (win: messenger.windows.Window): Promise<void> => {
   if (win.id === undefined) return;
@@ -41,15 +47,17 @@ const openInboxTab = async (): Promise<void> => {
     await focusWindow(existingWindow);
     return;
   }
+  const popups = windows.filter((w) => w.type === "popup" && w.tabs?.some(isInboxTab));
+  const url = `${INBOX_PAGE}${urlHash(popups.flatMap((w) => w.tabs ?? []).find(isInboxTab)?.url)}`;
   // Window mode lets the user close the main window, so there may be none.
   const mainWindow = normal.find((w) => w.focused) ?? normal[0];
   if (mainWindow?.id !== undefined) {
-    await messenger.tabs.create({ url: "inbox.html", windowId: mainWindow.id });
+    await messenger.tabs.create({ url, windowId: mainWindow.id });
     await focusWindow(mainWindow);
   } else {
-    await messenger.windows.create({ type: "normal", url: "inbox.html" });
+    await messenger.windows.create({ type: "normal", url });
   }
-  for (const popup of windows.filter((w) => w.type === "popup" && w.tabs?.some(isInboxTab))) {
+  for (const popup of popups) {
     if (popup.id !== undefined) await messenger.windows.remove(popup.id).catch(() => undefined);
   }
 }
@@ -67,14 +75,19 @@ const openInboxWindow = async (): Promise<void> => {
   if (popup) {
     await focusWindow(popup);
   } else {
+    const oldTabs = windows
+      .filter((w) => w.type === "normal")
+      .flatMap((w) => w.tabs ?? [])
+      .filter(isInboxTab);
+    const url = `${INBOX_PAGE}${urlHash(oldTabs[0]?.url)}`;
     const bounds = await getWindowBounds();
     await messenger.windows.create({
       type: "popup",
-      url: "inbox.html",
+      url,
       ...(bounds ?? { width: 1200, height: 860 }),
     });
-    for (const tab of windows.filter((w) => w.type === "normal").flatMap((w) => w.tabs ?? [])) {
-      if (isInboxTab(tab) && tab.id !== undefined) {
+    for (const tab of oldTabs) {
+      if (tab.id !== undefined) {
         await messenger.tabs.remove(tab.id).catch(() => undefined);
       }
     }
@@ -92,6 +105,7 @@ const restoreSnoozeAlarms = async (): Promise<void> => {
   const now = Date.now();
   const snoozes = await db.snoozes.toArray();
   for (const snooze of snoozes) {
+    if (snooze.wakeAt === null) continue;
     if (snooze.wakeAt <= now) {
       await wakeSnoozedMessage(snooze.messageKey, "alarm");
     } else {
