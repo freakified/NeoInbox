@@ -9,7 +9,7 @@ import {
   ruleTypeLabel,
 } from "../../shared/routeRules";
 import { isSharedMailboxDomain, suggestRuleType } from "../../shared/ruleSuggestion";
-import type { ParsedSender } from "../../shared/senders";
+import { parseRecipientEmails, type ParsedSender } from "../../shared/senders";
 import type { Category, RouteRuleRecord, RouteRuleType, Thread } from "../../shared/types";
 import { useCustomBundles, useMailStore, useRouteRules } from "../../store/mailStore";
 import { Icon } from "./Icon";
@@ -33,17 +33,34 @@ export const MoveRuleDialog = ({ target, thread, sender, onCancel, onConfirm }: 
   const customBundles = useCustomBundles();
   const messages = useMailStore((st) => st.messagesByKey);
 
+  const firstMessage = thread.messages[0];
+  const recipientEmails = useMemo(
+    () => parseRecipientEmails(firstMessage?.recipients, firstMessage?.ccList),
+    [firstMessage?.recipients, firstMessage?.ccList],
+  );
+
   const initialType: RouteRuleType = sender.domain
     ? suggestRuleType(sender.domain)
     : sender.email
       ? "email"
-      : "subject_keyword";
+      : sender.name
+        ? "sender_name"
+        : recipientEmails[0]
+          ? "recipient"
+          : "subject_keyword";
 
   const [ruleType, setRuleType] = useState<RouteRuleType>(initialType);
+  const [senderNameValue, setSenderNameValue] = useState(sender.name);
+  const [recipientValue, setRecipientValue] = useState(recipientEmails[0] ?? "");
   const [subjectValue, setSubjectValue] = useState(thread.subject);
 
-  const rawValueFor = (type: RouteRuleType): string =>
-    type === "domain" ? sender.domain : type === "email" ? sender.email : subjectValue;
+  const rawValueFor = (type: RouteRuleType): string => {
+    if (type === "domain") return sender.domain;
+    if (type === "email") return sender.email;
+    if (type === "sender_name") return senderNameValue;
+    if (type === "recipient") return recipientValue;
+    return subjectValue;
+  };
 
   const value = normalizeRuleValue(ruleType, rawValueFor(ruleType));
   const targetName = getCategoryMeta(target, customBundles).name;
@@ -64,13 +81,19 @@ export const MoveRuleDialog = ({ target, thread, sender, onCancel, onConfirm }: 
     return matchingRouteRules(rulesAfter, {
       senderEmail: sender.email,
       senderDomain: sender.domain,
+      senderName: sender.name,
+      recipientEmails,
       subject: thread.subject,
     });
-  }, [routeRules, ruleType, value, target, sender, thread.subject]);
+  }, [routeRules, ruleType, value, target, sender, recipientEmails, thread.subject]);
 
   const outranking = previewMatches[0]?.id !== PREVIEW_ID ? previewMatches[0] : undefined;
   const canConfirm = !!value;
   const confirm = () => canConfirm && onConfirm(ruleType, value);
+  const hasInlineInput =
+    ruleType === "sender_name" ||
+    ruleType === "subject_keyword" ||
+    (ruleType === "recipient" && recipientEmails.length > 1);
 
   return createPortal(
     <div
@@ -113,6 +136,50 @@ export const MoveRuleDialog = ({ target, thread, sender, onCancel, onConfirm }: 
               }
               onClick={() => setRuleType("domain")}
             />
+          )}
+          {sender.name && (
+            <RuleOption
+              active={ruleType === "sender_name"}
+              label="Sender name contains"
+              count={countFor("sender_name", senderNameValue)}
+              onClick={() => setRuleType("sender_name")}
+            >
+              {ruleType === "sender_name" && (
+                <input
+                  type="text"
+                  autoFocus
+                  className={s.subjectInput}
+                  value={senderNameValue}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setSenderNameValue(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && confirm()}
+                />
+              )}
+            </RuleOption>
+          )}
+          {recipientEmails.length > 0 && (
+            <RuleOption
+              active={ruleType === "recipient"}
+              label={recipientEmails.length === 1 ? `Sent to ${recipientEmails[0]}` : "Sent to"}
+              count={countFor("recipient", recipientValue)}
+              onClick={() => setRuleType("recipient")}
+            >
+              {ruleType === "recipient" && recipientEmails.length > 1 && (
+                <select
+                  autoFocus
+                  className={s.subjectInput}
+                  value={recipientValue}
+                  onChange={(e) => setRecipientValue(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && confirm()}
+                >
+                  {recipientEmails.map((addr) => (
+                    <option key={addr} value={addr}>
+                      {addr}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </RuleOption>
           )}
           <RuleOption
             active={ruleType === "subject_keyword"}
@@ -158,7 +225,7 @@ export const MoveRuleDialog = ({ target, thread, sender, onCancel, onConfirm }: 
             type="button"
             className={s.confirmBtn}
             disabled={!canConfirm}
-            autoFocus={initialType !== "subject_keyword"}
+            autoFocus={!hasInlineInput}
             onClick={confirm}
           >
             Move

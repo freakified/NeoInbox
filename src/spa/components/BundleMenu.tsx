@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getCategoryMeta } from "../../shared/categories";
-import { findRouteRule, matchingRouteRules, ruleTypeLabel } from "../../shared/routeRules";
+import { findRouteRule, matchingRouteRules, routeMatchInputFromMessage, ruleTypeLabel } from "../../shared/routeRules";
 import { parseSender } from "../../shared/senders";
 import { suggestTrips, tripIdOfThread, tripKeysOfThread } from "../../shared/trips";
 import type { Category, RouteRuleRecord, RouteRuleType, Thread } from "../../shared/types";
@@ -143,19 +143,32 @@ export const BundleMenu = ({
       ...routeRules.filter((r) => r.id !== rule.id && !(r.type === rule.type && r.value === rule.value)),
       rule,
     ];
-    const winner = matchingRouteRules(rulesAfter, {
-      senderEmail: sender.email,
-      senderDomain: sender.domain,
-      subject: thread.subject,
-    })[0];
+    const firstMessage = thread.messages[0];
+    const winner = matchingRouteRules(
+      rulesAfter,
+      routeMatchInputFromMessage({
+        author: firstMessage?.author ?? "",
+        subject: thread.subject,
+        recipients: firstMessage?.recipients,
+        ccList: firstMessage?.ccList,
+      }),
+    )[0];
     const outranking = winner && winner.id !== rule.id && winner.target !== target ? winner : undefined;
 
     const name = destinationName(target);
+    const futureSubject =
+      type === "recipient"
+        ? `Future mail to ${value}`
+        : type === "subject_keyword"
+          ? `Future mail with “${value}” in the subject`
+          : type === "sender_name"
+            ? `Future mail from “${value}”`
+            : `Future mail from ${value}`;
     const message = outranking
       ? `Rule added, but your ${ruleTypeLabel[outranking.type].toLowerCase()} rule for “${outranking.value}” outranks it and keeps this sender in ${destinationName(outranking.target)}`
       : previous && previous.target !== target
-        ? `Future mail from ${value} goes to ${name} instead of ${destinationName(previous.target)}`
-        : `Future mail from ${value} goes to ${name}`;
+        ? `${futureSubject} goes to ${name} instead of ${destinationName(previous.target)}`
+        : `${futureSubject} goes to ${name}`;
     notify(message, [
       {
         label: "Undo",

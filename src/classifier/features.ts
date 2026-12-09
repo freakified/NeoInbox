@@ -1,4 +1,4 @@
-import { parseSender } from "../shared/senders";
+import { parseRecipientEmails, parseSender } from "../shared/senders";
 
 export { domainMatches } from "../shared/routeRules";
 
@@ -7,6 +7,7 @@ export interface Features {
   senderDomain: string;
   senderLocalPart: string;
   senderName: string;
+  recipientEmails: string[];
   subject: string;
   headers: Record<string, string[]>;
   listId?: string;
@@ -77,7 +78,10 @@ export const CAMPAIGN_HEADER_PREFIXES = [
 // Widened from MessageHeader to just the fields actually read, so cached
 // RawMessage rows can be run through the travel heuristic without a cast.
 export const extractFeatures = (
-  header: Pick<messenger.messages.MessageHeader, "author" | "subject">,
+  header: Pick<messenger.messages.MessageHeader, "author" | "subject"> & {
+    recipients?: readonly string[];
+    ccList?: readonly string[];
+  },
   headers: Record<string, string[]>,
 ): Features => {
   const sender = parseSender(header.author ?? "");
@@ -96,6 +100,7 @@ export const extractFeatures = (
     senderDomain: sender.domain,
     senderLocalPart: sender.localPart,
     senderName: sender.name,
+    recipientEmails: parseRecipientEmails(header.recipients, header.ccList),
     subject: header.subject ?? "",
     headers: lower,
     listId: lower["list-id"]?.[0],

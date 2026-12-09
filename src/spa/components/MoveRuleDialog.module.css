@@ -105,7 +105,8 @@
 
 .subjectInput {
   display: block;
-  width: calc(100% - 36px);
+  box-sizing: border-box;
+  width: calc(100% - 46px);
   margin: 0 10px 8px 36px;
   padding: 6px 8px;
   border: 1px solid var(--color-md-divider);

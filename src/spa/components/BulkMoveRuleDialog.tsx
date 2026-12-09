@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { getCategoryMeta } from "../../shared/categories";
-import { matchingRouteRules } from "../../shared/routeRules";
+import { matchingRouteRules, routeMatchInputFromMessage } from "../../shared/routeRules";
 import { isSharedMailboxDomain } from "../../shared/ruleSuggestion";
-import { parseSender } from "../../shared/senders";
 import type { Category, RouteRuleRecord } from "../../shared/types";
 import { useCustomBundles, useRouteRules } from "../../store/mailStore";
 import { type BulkMoveGroup, type BulkMovePlan, rulesForGroup } from "../lib/bulkMove";
@@ -160,12 +159,16 @@ const GroupRow = ({
       ...added,
     ];
     for (const thread of group.threads) {
-      const sender = parseSender(thread.messages[0]?.author ?? "");
-      const winner = matchingRouteRules(rulesAfter, {
-        senderEmail: sender.email,
-        senderDomain: sender.domain,
-        subject: thread.subject,
-      })[0];
+      const first = thread.messages[0];
+      const winner = matchingRouteRules(
+        rulesAfter,
+        routeMatchInputFromMessage({
+          author: first?.author ?? "",
+          subject: thread.subject,
+          recipients: first?.recipients,
+          ccList: first?.ccList,
+        }),
+      )[0];
       if (winner && !added.some((a) => a.id === winner.id) && winner.target !== target) return winner;
     }
     return undefined;

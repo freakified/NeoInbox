@@ -85,6 +85,20 @@ export const parseAddressList = (raw: unknown): string[] => {
   return out;
 };
 
+export const parseRecipientEmails = (
+  recipients?: readonly string[],
+  ccList?: readonly string[],
+): string[] => {
+  const emails: string[] = [];
+  for (const raw of [...(recipients ?? []), ...(ccList ?? [])]) {
+    for (const entry of parseAddressList(raw)) {
+      const email = parseSender(entry).email;
+      if (email && !emails.includes(email)) emails.push(email);
+    }
+  }
+  return emails;
+};
+
 export const labelFromDomain = (domain: string): string => {
   const significant = domain
     .split(".")

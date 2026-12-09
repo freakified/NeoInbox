@@ -210,7 +210,17 @@ export const CUSTOM_BUNDLE_ICONS: readonly string[] = [
 export const ruleDescription = (type: RuleType): string => {
   if (type === "domain") return "Any sender at this domain.";
   if (type === "email") return "This exact sender.";
+  if (type === "sender_name") return "Sender display name includes this text.";
+  if (type === "recipient") return "Sent to or CC'd to this address.";
   return "Subject includes this text.";
+};
+
+export const rulePlaceholder = (type: RuleType): string => {
+  if (type === "domain") return "example.com";
+  if (type === "email") return "user@example.com";
+  if (type === "sender_name") return "Newsletter Name";
+  if (type === "recipient") return "you+tag@example.com";
+  return "invoice";
 };
 
 export const rulePreview = (type: RuleType, value: string): string => {
@@ -218,6 +228,8 @@ export const rulePreview = (type: RuleType, value: string): string => {
   if (!normalized) return ruleDescription(type);
   if (type === "domain") return `Sender domain is ${normalized}`;
   if (type === "email") return `Sender is ${normalized}`;
+  if (type === "sender_name") return `Sender name contains "${normalized}"`;
+  if (type === "recipient") return `Sent to ${normalized}`;
   return `Subject contains "${normalized}"`;
 };
 

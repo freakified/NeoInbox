@@ -2,9 +2,9 @@ import { clsx } from "clsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CATEGORIES, getCategoryMeta } from "../../shared/categories";
-import { findRouteRule, matchingRouteRules, normalizeRuleValue } from "../../shared/routeRules";
+import { findRouteRule, matchingRouteRules, normalizeRuleValue, routeMatchInputFromMessage } from "../../shared/routeRules";
 import { suggestRuleType } from "../../shared/ruleSuggestion";
-import { parseSender } from "../../shared/senders";
+import { parseRecipientEmails, parseSender } from "../../shared/senders";
 import type { BuiltinCategory, Category, Thread } from "../../shared/types";
 import { useCustomBundles, useMailStore, useRouteRules } from "../../store/mailStore";
 import { Icon } from "./Icon";
@@ -57,25 +57,36 @@ export const BundleManagerModal = ({
   const notify = useMailStore((st) => st.notify);
   const tripsEnabled = useMailStore((st) => st.tripsEnabled);
 
+  const firstMessage = thread?.messages[0];
   const sender = useMemo(
-    () => parseSender(thread?.messages[0]?.author ?? ""),
-    [thread],
+    () => parseSender(firstMessage?.author ?? ""),
+    [firstMessage?.author],
+  );
+  const recipientEmails = useMemo(
+    () => parseRecipientEmails(firstMessage?.recipients, firstMessage?.ccList),
+    [firstMessage?.recipients, firstMessage?.ccList],
   );
   /** Every rule matching this thread, winner first; drives badges and the summary. */
   const threadMatches = useMemo(
     () =>
       thread
-        ? matchingRouteRules(routeRules, {
-            senderEmail: sender.email,
-            senderDomain: sender.domain,
-            subject: thread.subject,
-          })
+        ? matchingRouteRules(
+            routeRules,
+            routeMatchInputFromMessage({
+              author: firstMessage?.author ?? "",
+              subject: thread.subject,
+              recipients: firstMessage?.recipients,
+              ccList: firstMessage?.ccList,
+            }),
+          )
         : [],
-    [thread, routeRules, sender],
+    [thread, firstMessage, routeRules],
   );
   const threadRuleDefaults: Record<RuleType, string> = {
     domain: sender.domain,
     email: sender.email,
+    sender_name: sender.name,
+    recipient: recipientEmails[0] ?? "",
     subject_keyword: thread?.subject ?? "",
   };
   const initialRuleType: RuleType = sender.domain

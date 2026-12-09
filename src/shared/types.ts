@@ -16,7 +16,7 @@ export type BuiltinCategory =
 export type Category = string;
 export type MessageOrigin = "inbox" | "sent" | "draft" | "done";
 
-export type RouteRuleType = "domain" | "email" | "subject_keyword";
+export type RouteRuleType = "domain" | "email" | "sender_name" | "recipient" | "subject_keyword";
 
 /**
  * A routing key: one (type, value) pair maps to exactly one target.

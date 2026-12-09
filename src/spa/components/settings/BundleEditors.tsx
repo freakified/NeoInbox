@@ -13,6 +13,7 @@ import {
   CUSTOM_BUNDLE_ICON_GROUPS,
   CUSTOM_BUNDLE_ICONS,
   EXCLUSIONS,
+  rulePlaceholder,
   rulePreview,
   type RuleBadge,
   threadBadge,
@@ -42,6 +43,8 @@ const RuleComposer = ({
       <div className={s.ruleChoices}>
         <RuleChoice active={ruleType === "domain"} disabled={!threadDefaults.domain} label="Sender domain" onClick={() => onRuleTypeChange("domain")} />
         <RuleChoice active={ruleType === "email"} disabled={!threadDefaults.email} label="Sender" onClick={() => onRuleTypeChange("email")} />
+        <RuleChoice active={ruleType === "sender_name"} disabled={!threadDefaults.sender_name} label="Sender name" onClick={() => onRuleTypeChange("sender_name")} />
+        <RuleChoice active={ruleType === "recipient"} disabled={!threadDefaults.recipient} label="To address" onClick={() => onRuleTypeChange("recipient")} />
         <RuleChoice active={ruleType === "subject_keyword"} disabled={!threadDefaults.subject_keyword} label="Subject contains" onClick={() => onRuleTypeChange("subject_keyword")} />
       </div>
     )}
@@ -63,6 +66,8 @@ const RuleComposer = ({
         >
           <option value="domain">Domain</option>
           <option value="email">Email address</option>
+          <option value="sender_name">Sender name contains</option>
+          <option value="recipient">To address</option>
           <option value="subject_keyword">Subject contains</option>
         </select>
       )}
@@ -70,7 +75,7 @@ const RuleComposer = ({
         type="text"
         className={s.input}
         value={ruleValue}
-        placeholder={ruleType === "domain" ? "example.com" : ruleType === "email" ? "user@example.com" : "invoice"}
+        placeholder={rulePlaceholder(ruleType)}
         onChange={(e) => onRuleValueChange(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && onAddRule()}
       />
