@@ -1,3 +1,5 @@
+import { parseSender } from "./senders";
+
 export interface InboxFolder {
   id: string;
   name: string;
@@ -10,6 +12,7 @@ interface FolderRoles {
   drafts: InboxFolder[];
   archives: InboxFolder[];
   junk: InboxFolder[];
+  myEmails: Set<string>;
 }
 
 /** TTL is a safety net for missed folder events; events invalidate eagerly. */
@@ -42,6 +45,28 @@ export const collectJunkFolders = async (): Promise<InboxFolder[]> => {
   return (await getRoles()).junk;
 }
 
+export const collectMyEmails = async (): Promise<ReadonlySet<string>> => {
+  return (await getRoles()).myEmails;
+}
+
+/**
+ * When Thunderbird is configured to store sent mail in Inbox, the folder
+ * carries both `inbox` and `sent` roles. Decide per message: mail from one of
+ * our own identities is "sent", unless it was also addressed to us (a
+ * note-to-self / self-CC), which belongs in the inbox.
+ */
+export const originInMixedInbox = (
+  header: Pick<messenger.messages.MessageHeader, "author" | "recipients" | "ccList">,
+  myEmails: ReadonlySet<string>,
+): "inbox" | "sent" => {
+  const from = parseSender(header.author ?? "").email;
+  if (!from || !myEmails.has(from)) return "inbox";
+  const toMe = [...(header.recipients ?? []), ...(header.ccList ?? [])].some((addr) =>
+    myEmails.has(parseSender(addr).email),
+  );
+  return toMe ? "inbox" : "sent";
+};
+
 const getRoles = async (): Promise<FolderRoles> => {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.roles;
   pending ??= loadRoles()
@@ -57,8 +82,19 @@ const getRoles = async (): Promise<FolderRoles> => {
 
 const loadRoles = async (): Promise<FolderRoles> => {
   const accounts = await messenger.accounts.list();
-  const roles: FolderRoles = { inbox: [], sent: [], drafts: [], archives: [], junk: [] };
+  const roles: FolderRoles = {
+    inbox: [],
+    sent: [],
+    drafts: [],
+    archives: [],
+    junk: [],
+    myEmails: new Set(),
+  };
   for (const acc of accounts) {
+    const identities = (acc as unknown as { identities?: { email?: string }[] }).identities ?? [];
+    for (const id of identities) {
+      if (id.email) roles.myEmails.add(id.email.toLowerCase());
+    }
     walk(acc.folders ?? [], (f, underArchive) => {
       if (!f.id) return;
       const entry: InboxFolder = {

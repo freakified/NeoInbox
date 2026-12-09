@@ -30,8 +30,10 @@ import { sanitizeTags } from "../shared/categories";
 import {
   collectDraftFolders,
   collectInboxFolders,
+  collectMyEmails,
   collectSentFolders,
   type InboxFolder,
+  originInMixedInbox,
 } from "../shared/folders";
 import { log } from "../shared/log";
 import type { MessageKey } from "../shared/messageKey";
@@ -238,8 +240,10 @@ const visitFolder = async (
   mode: ScanMode,
   counters: ScanCounters,
   announce: boolean,
+  mixedSent = false,
 ): Promise<void> => {
   const cursor = await db.folderCursors.get(folder.id);
+  const myEmails = mixedSent ? await collectMyEmails() : null;
   const now = Date.now();
   const sentCutoff = origin === "sent" ? now - SENT_WINDOW_MS : 0;
   let fromDate: number | undefined;
@@ -265,9 +269,10 @@ const visitFolder = async (
   const ingestOne = async (header: messenger.messages.MessageHeader): Promise<void> => {
     counters.scanned++;
     liveKeys.add(keyOfHeader(header));
+    const msgOrigin = myEmails ? originInMixedInbox(header, myEmails) : origin;
     try {
       const { raw, classified, ranPipeline } = await withTimeout(
-        ingestHeader(header, origin),
+        ingestHeader(header, msgOrigin),
         `ingest message ${header.id}`,
       );
       if (classified) counters.classified++;
@@ -279,7 +284,7 @@ const visitFolder = async (
     } catch (e) {
       log.warn("backfill", "skipping message after per-message failure", {
         id: header.id,
-        origin,
+        origin: msgOrigin,
         e: String(e),
       });
     }
@@ -531,15 +536,24 @@ const runScan = (mode: ScanMode): Promise<ScanCounters> => {
         collectSentFolders(),
         collectDraftFolders(),
       ]);
-      const scheduled: [InboxFolder, MessageOrigin][] = [
-        ...inboxes.map((f): [InboxFolder, MessageOrigin] => [f, "inbox"]),
-        ...sents.map((f): [InboxFolder, MessageOrigin] => [f, "sent"]),
-        ...drafts.map((f): [InboxFolder, MessageOrigin] => [f, "draft"]),
+      const inboxIds = new Set(inboxes.map((f) => f.id));
+      const sentIds = new Set(sents.map((f) => f.id));
+      // A folder that carries both inbox and sent roles (Thunderbird configured
+      // to save sent mail in Inbox) is scanned once under inbox and split per
+      // message by sender; a second pass as sent would overwrite incoming mail.
+      const scheduled: [InboxFolder, MessageOrigin, boolean][] = [
+        ...inboxes.map((f): [InboxFolder, MessageOrigin, boolean] => [f, "inbox", sentIds.has(f.id)]),
+        ...sents
+          .filter((f) => !inboxIds.has(f.id))
+          .map((f): [InboxFolder, MessageOrigin, boolean] => [f, "sent", false]),
+        ...drafts
+          .filter((f) => !inboxIds.has(f.id) && !sentIds.has(f.id))
+          .map((f): [InboxFolder, MessageOrigin, boolean] => [f, "draft", false]),
       ];
       const snoozedByFolder =
         mode === "incremental" ? await snoozedCountsByFolder() : new Map<string, number>();
       let fullInboxVisited = false;
-      for (const [folder, origin] of scheduled) {
+      for (const [folder, origin, mixedSent] of scheduled) {
         let folderMode = mode;
         if (mode === "incremental") {
           const cursor = await db.folderCursors.get(folder.id);
@@ -548,7 +562,7 @@ const runScan = (mode: ScanMode): Promise<ScanCounters> => {
           }
         }
         if (origin === "inbox" && folderMode === "full") fullInboxVisited = true;
-        await visitFolder(folder, origin, folderMode, counters, announce);
+        await visitFolder(folder, origin, folderMode, counters, announce, mixedSent);
       }
       if (mode === "full") {
         await pruneUnknownFolders(scheduled.map(([f]) => f.id));

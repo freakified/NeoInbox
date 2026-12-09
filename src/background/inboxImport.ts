@@ -24,7 +24,12 @@
  * it already reached that far, and picks the second up where it stopped,
  * since the rows themselves record whether they were read.
  */
-import { collectInboxFolders } from "../shared/folders";
+import {
+  collectInboxFolders,
+  collectMyEmails,
+  collectSentFolders,
+  originInMixedInbox,
+} from "../shared/folders";
 import { log } from "../shared/log";
 import type { InboxImportStatus } from "../shared/messaging";
 import type { RawMessage } from "../shared/types";
@@ -117,7 +122,9 @@ const importInbox = async (since: number | null): Promise<InboxImportStatus> => 
     let reached = coveredSince;
     const hasSkipped = (getLastInboxWindow()?.skipped ?? 0) > 0;
     if (!(await inboxCovers(since)) || hasSkipped) {
-      const inboxes = await collectInboxFolders();
+      const [inboxes, sents] = await Promise.all([collectInboxFolders(), collectSentFolders()]);
+      const sentIds = new Set(sents.map((f) => f.id));
+      const myEmails = inboxes.some((f) => sentIds.has(f.id)) ? await collectMyEmails() : null;
       current = {
         ...current,
         totalFolders: inboxes.length,
@@ -127,11 +134,13 @@ const importInbox = async (since: number | null): Promise<InboxImportStatus> => 
 
       for (const folder of inboxes) {
         if (stopRequested) break;
+        const mixedSent = sentIds.has(folder.id);
         for await (const header of iterateFolder(folder.id, since ?? undefined)) {
           if (stopRequested) break;
           current = { ...current, scanned: current.scanned + 1 };
           if (await db.messages.get(keyOfHeader(header))) continue;
-          batch.push(await headerOnlyRow(header, "inbox"));
+          const origin = mixedSent && myEmails ? originInMixedInbox(header, myEmails) : "inbox";
+          batch.push(await headerOnlyRow(header, origin));
           current = { ...current, imported: current.imported + 1 };
           if (batch.length >= BATCH) await flush();
           publish(current);

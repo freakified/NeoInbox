@@ -18,7 +18,14 @@ import { broadcast } from "./port";
 import { wakeSnoozesForNewMail } from "./snooze";
 import { db } from "../store/db";
 import { sanitizeTags } from "../shared/categories";
-import { collectArchiveFolders, collectDraftFolders, collectInboxFolders, collectSentFolders } from "../shared/folders";
+import {
+  collectArchiveFolders,
+  collectDraftFolders,
+  collectInboxFolders,
+  collectMyEmails,
+  collectSentFolders,
+  originInMixedInbox,
+} from "../shared/folders";
 import { log } from "../shared/log";
 import type { MessageKey } from "../shared/messageKey";
 import type { MessageOrigin, RawMessage } from "../shared/types";
@@ -164,15 +171,23 @@ const cacheMessages = async (
  * doing that for All Mail. Archive arrivals are now handled by
  * `reKeyArchivedRow`, which only touches rows NeoInbox already knows about.
  */
-const originForFolder = async (folderId: string): Promise<MessageOrigin | undefined> => {
+const originForFolder = async (
+  folderId: string,
+  header?: Pick<messenger.messages.MessageHeader, "author" | "recipients" | "ccList">,
+): Promise<MessageOrigin | undefined> => {
   const [inboxIds, sentIds, draftIds] = await Promise.all([
     getFolderIds(collectInboxFolders),
     getFolderIds(collectSentFolders),
     getFolderIds(collectDraftFolders),
   ]);
+  if (inboxIds.has(folderId)) {
+    if (sentIds.has(folderId) && header) {
+      return originInMixedInbox(header, await collectMyEmails());
+    }
+    return "inbox";
+  }
   if (sentIds.has(folderId)) return "sent";
   if (draftIds.has(folderId)) return "draft";
-  if (inboxIds.has(folderId)) return "inbox";
   return undefined;
 };
 
@@ -325,11 +340,23 @@ export const wireSyncEngine = (): void => {
         await ingestBulkArrival(list);
         return;
       }
-      const added = await cacheMessages(list.messages, "inbox");
+      const sentIds = await getFolderIds(collectSentFolders);
+      let added: RawMessage[];
+      if (folder?.id && sentIds.has(folder.id)) {
+        const myEmails = await collectMyEmails();
+        const inboxMsgs = list.messages.filter((m) => originInMixedInbox(m, myEmails) === "inbox");
+        const sentMsgs = list.messages.filter((m) => originInMixedInbox(m, myEmails) === "sent");
+        added = [
+          ...(inboxMsgs.length ? await cacheMessages(inboxMsgs, "inbox") : []),
+          ...(sentMsgs.length ? await cacheMessages(sentMsgs, "sent") : []),
+        ];
+      } else {
+        added = await cacheMessages(list.messages, "inbox");
+      }
       if (!added.length) return;
       broadcast({ type: "delta", added });
       if (added.some((m) => isTripCandidate(m))) scheduleTripExtraction();
-      await wakeSnoozesForNewMail(added);
+      await wakeSnoozesForNewMail(added.filter((m) => m.origin === "inbox"));
     } catch (e) {
       log.error("sync", "onNewMail flush failed", e);
     }
@@ -426,7 +453,7 @@ export const wireSyncEngine = (): void => {
         }
         let origin = cached?.origin;
         if (!origin || cached?.folderId !== folderId) {
-          origin = await originForFolder(folderId);
+          origin = await originForFolder(folderId, fresh);
         }
         if (!origin) return;
         const logicalOrigin = origin === "done" && (await isSnoozedHeader(fresh))
@@ -518,7 +545,7 @@ export const wireSyncEngine = (): void => {
             if (reKeyed) archived.push(reKeyed);
             continue;
           }
-          const origin = await originForFolder(folderIdOf(fresh));
+          const origin = await originForFolder(folderIdOf(fresh), fresh);
           if (!origin) continue;
           const arr = byOrigin.get(origin) ?? [];
           arr.push(fresh);

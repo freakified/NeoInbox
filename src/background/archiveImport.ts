@@ -86,11 +86,16 @@ export const archiveCovers = async (since: number | null): Promise<boolean> => {
  */
 const liveElsewhere = async (): Promise<Set<string>> => {
   const ids = new Set<string>();
+  const seen = new Set<string>();
   const folders = [
     ...(await collectInboxFolders()),
     ...(await collectSentFolders()),
     ...(await collectDraftFolders()),
-  ];
+  ].filter((f) => {
+    if (seen.has(f.id)) return false;
+    seen.add(f.id);
+    return true;
+  });
   for (const folder of folders) {
     for await (const header of iterateFolder(folder.id)) {
       if (header.headerMessageId) ids.add(header.headerMessageId);
@@ -105,10 +110,10 @@ const liveElsewhere = async (): Promise<Set<string>> => {
  */
 export const headerOnlyRow = async (
   header: messenger.messages.MessageHeader,
-  origin: "done" | "inbox",
+  origin: "done" | "inbox" | "sent",
 ): Promise<RawMessage> => {
   const raw = headerToRawMessage(header, origin);
-  applyClassification(raw, await classifyFromHeader(header));
+  if (origin !== "sent") applyClassification(raw, await classifyFromHeader(header));
   // Decided without the body (applyClassification marks it incomplete). The
   // retry skips header-only rows, so this matters once the row has its body:
   // opened, moved back to the inbox, or reached by the scan window.
