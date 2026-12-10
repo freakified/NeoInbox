@@ -4,7 +4,7 @@ Recreating the classic Google™ Inbox experience as a fully local Thunderbird e
 
 Website: [neoinbox.freakified.net](https://neoinbox.freakified.net)
 
-Install: [addons.thunderbird.net](https://addons.thunderbird.net/en-US/thunderbird/addon/neoinbox/)
+Install: ~~[addons.thunderbird.net](https://addons.thunderbird.net/en-US/thunderbird/addon/neoinbox/)~~ [GitHub Releases](https://github.com/freakified/NeoInbox/releases) *(Thunderbird's add-on upload page is seemingly having some issues now, so you'll need to install directly from the GitHub releases page until that is fixed)*
 
 ![NeoInbox](site/public/shots/demo.webp)
 
