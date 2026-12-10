@@ -3,8 +3,8 @@
   background: var(--color-md-background);
   --drawer-width: 256px;
   --header-height: 56px;
-  --scrollbar-thumb: rgba(60, 64, 67, 0.24);
-  --scrollbar-thumb-hover: rgba(60, 64, 67, 0.36);
+  --scrollbar-thumb: var(--color-scrollbar-thumb);
+  --scrollbar-thumb-hover: var(--color-scrollbar-thumb-hover);
   --scrollbar-track: transparent;
   scrollbar-color: transparent var(--scrollbar-track);
   scrollbar-width: thin;
@@ -60,7 +60,7 @@
   left: 0;
   right: 0;
   z-index: 20;
-  background: var(--color-md-primary);
+  background: var(--color-md-header);
   box-shadow: var(--shadow-elevation-2);
   /* 28px left puts the menu icon over the drawer's icon column and the title
      over its labels, as Inbox lined them up. */
@@ -141,7 +141,7 @@
 }
 
 .search:focus-within {
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   color: var(--color-md-secondary-text);
   box-shadow: var(--shadow-elevation-2);
 }
@@ -198,7 +198,7 @@
 }
 
 .searchClear:hover {
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--color-md-hover-subtle);
 }
 
 .syncErrorPill {
@@ -254,7 +254,7 @@
   border-radius: 50%;
   /* Off: a solid blue knob a touch lighter than the bar, with a white pin;
      on: solid white with a blue pin. */
-  background: #5793fc;
+  background: var(--color-md-pin-knob-off);
   box-shadow: var(--shadow-elevation-1);
   display: flex;
   align-items: center;
@@ -276,7 +276,7 @@
 }
 
 .pinToggleOn .pinToggleIcon {
-  color: var(--color-md-primary);
+  color: var(--color-md-header);
 }
 
 .appShell {
@@ -293,7 +293,7 @@
   padding: 10px 16px;
   border: none;
   border-radius: 4px;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   color: var(--color-md-primary-dark);
   font: 500 14px var(--font-sans);
   box-shadow: var(--shadow-elevation-2);
@@ -376,7 +376,7 @@
 .navItemActive,
 .navItemActive:hover {
   color: var(--color-md-on-surface);
-  background: #e8e8e8;
+  background: var(--color-md-nav-active);
   font-weight: 500;
 }
 
@@ -480,7 +480,7 @@
 
 .card {
   margin: 0 auto;
-  background: #fff;
+  background: var(--color-md-surface);
   box-shadow: var(--shadow-elevation-1);
   overflow: hidden;
 }
@@ -492,7 +492,7 @@
 .expandedThread {
   width: calc(100% + 64px);
   margin: 24px -32px;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-3);
   overflow: clip;
 }
@@ -567,7 +567,7 @@
     position: fixed;
     inset: var(--header-height) 0 0;
     z-index: 14;
-    background: rgba(0, 0, 0, 0.24);
+    background: var(--color-md-scrim);
     border: none;
     padding: 0;
   }
@@ -613,7 +613,7 @@
     inset: 7px 8px;
     height: auto;
     z-index: 1;
-    background: #fff;
+    background: var(--color-md-surface-elevated);
   }
 
   .search:focus-within .searchIcon {

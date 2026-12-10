@@ -5,6 +5,7 @@
   border: 1px solid var(--color-md-divider);
   border-radius: 4px;
   font-size: 13.5px;
+  background: var(--color-md-surface);
   color: var(--color-md-on-surface);
 }
 
@@ -44,7 +45,7 @@
 }
 
 .trip:hover:not(:disabled) {
-  background: #f1f3f4;
+  background: var(--color-md-hover);
 }
 
 .trip:disabled {

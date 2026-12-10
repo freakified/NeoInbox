@@ -1,3 +1,4 @@
+import { clsx } from "clsx";
 import { useEffect, useState } from "react";
 import {
   effectiveDefaultAccount,
@@ -8,6 +9,11 @@ import {
 } from "../../lib/accountPrefs";
 import { listAccounts, useAccounts } from "../../lib/accounts";
 import {
+  getThemePreference,
+  setThemePreference,
+  type ThemePreference,
+} from "../../lib/themePrefs";
+import {
   getUndoSendSeconds,
   setUndoSendSeconds,
   UNDO_SEND_OPTIONS,
@@ -17,6 +23,12 @@ import { Icon } from "../Icon";
 import { type AccountSettings, DefaultAccountSection } from "./DefaultAccountSettings";
 import { OpenModeSection } from "./OpenModeSettings";
 import s from "../BundleManagerModal.module.css";
+
+const THEME_MODES: { value: ThemePreference; label: string; hint: string }[] = [
+  { value: "light", label: "Light (Default)", hint: "Just like the real Inbox!" },
+  { value: "dark", label: "Dark", hint: "Based on authentic Material Design 1.0 guidelines" },
+  { value: "auto", label: "Auto", hint: "Match system" },
+];
 
 export const GeneralSettings = () => {
   const accounts = useAccounts();
@@ -36,6 +48,13 @@ export const GeneralSettings = () => {
     setAccount(next);
   };
 
+  const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
+
+  const changeTheme = (next: ThemePreference) => {
+    setTheme(next);
+    setThemePreference(next);
+  };
+
   const [undoSendSeconds, setUndoSend] = useState<UndoSendSeconds>(getUndoSendSeconds);
 
   const changeUndoSend = (next: UndoSendSeconds) => {
@@ -50,6 +69,26 @@ export const GeneralSettings = () => {
         <h3 className={s.editorTitle}>General</h3>
       </div>
       <OpenModeSection />
+      <section className={s.section}>
+        <h4 className={s.sectionTitle}>Theme</h4>
+        <div className={s.policyChoices}>
+          {THEME_MODES.map((option) => (
+            <label className={clsx(s.policyChoice, s.twoLineChoice)} key={option.value}>
+              <input
+                type="radio"
+                name="theme-preference"
+                checked={theme === option.value}
+                onChange={() => changeTheme(option.value)}
+                className={s.policyInput}
+              />
+              <span className={s.choiceText}>
+                <span>{option.label}</span>
+                <span className={s.choiceHint}>{option.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </section>
       <section className={s.section}>
         <h4 className={s.sectionTitle}>Undo Send</h4>
         <p className={s.editorDesc}>

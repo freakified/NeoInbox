@@ -287,7 +287,38 @@ const BASE_STYLES = `
   .nb-toggle-checkbox:checked ~ .nb-toggle-label{display:none}
   .nb-blocked-image{display:none!important}
 `;
-const BASE_CSS = `<style>${BASE_STYLES}</style>`;
+
+const DARK_PROSE_OVERRIDES = `
+  html{color-scheme:dark;background:transparent}
+  body{background:transparent;color:#f5f5f5}
+  a{color:#8ab4f8}
+  blockquote{border-left-color:rgba(255,255,255,0.22);color:rgba(255,255,255,0.7)}
+  .nb-toggle-label{background:#525252;color:rgba(255,255,255,0.84)}
+  .nb-toggle-label:hover{background:#616161}
+`;
+
+const DARK_PAPER_OVERRIDES = `
+  html{color-scheme:light;background:#ffffff;border-radius:4px}
+  body{background:#ffffff;color:#111;padding:12px 16px!important}
+`;
+
+const baseStylesFor = (dark: boolean, styledHtml: boolean): string => {
+  if (!dark) return BASE_STYLES;
+  return BASE_STYLES + (styledHtml ? DARK_PAPER_OVERRIDES : DARK_PROSE_OVERRIDES);
+};
+
+const hasExplicitHtmlStyling = (doc: Document): boolean => {
+  if (Array.from(doc.querySelectorAll("style")).some((el) => (el.textContent ?? "").trim().length > 0)) {
+    return true;
+  }
+  if (doc.querySelector("[bgcolor], [background], font[color]")) {
+    return true;
+  }
+  return Array.from(doc.querySelectorAll<HTMLElement>("[style]")).some((el) => {
+    const raw = el.getAttribute("style") ?? "";
+    return /(?:^|;)\s*(?:background(?:-color|-image)?|color)\s*:/i.test(raw);
+  });
+};
 
 // The rendered body is a srcdoc iframe with `sandbox="allow-same-origin"` (needed
 // so useIframeAutoHeight can measure contentDocument). Scripts are already off via
@@ -450,29 +481,30 @@ const trimTrailingBlankLines = (root: Element | null): void => {
   }
 };
 
-export const buildSrcdoc = (rawHtml: string, showImages: boolean): string => {
+export const buildSrcdoc = (rawHtml: string, showImages: boolean, dark = false): string => {
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
   stripActiveContent(doc);
   if (!showImages) blockRemoteImages(doc);
   trimTrailingBlankLines(doc.body);
   markQuotedHtml(doc);
+  const styledHtml = dark && hasExplicitHtmlStyling(doc);
   // Built as elements, not markup: addons.thunderbird.net's linter rejects
   // insertAdjacentHTML with a template string, however constant.
   const meta = doc.createElement("meta");
   meta.httpEquiv = "Content-Security-Policy";
   meta.content = csp(showImages);
   const style = doc.createElement("style");
-  style.textContent = BASE_STYLES;
+  style.textContent = baseStylesFor(dark, styledHtml);
   doc.head.prepend(meta, style);
   return `<!DOCTYPE html>${doc.documentElement.outerHTML}`;
 }
 
 /** What the user just wrote in the composer: its HTML, or its text in plain mode. */
-export const buildComposedSrcdoc = (text: string, html?: string): string =>
-  html?.trim() ? buildSrcdoc(html, false) : buildTextSrcdoc(text);
+export const buildComposedSrcdoc = (text: string, html?: string, dark = false): string =>
+  html?.trim() ? buildSrcdoc(html, false, dark) : buildTextSrcdoc(text, dark);
 
-export const buildTextSrcdoc = (rawText: string): string =>
-  `<!DOCTYPE html><html><head>${cspMeta(false)}${BASE_CSS}</head>` +
+export const buildTextSrcdoc = (rawText: string, dark = false): string =>
+  `<!DOCTYPE html><html><head>${cspMeta(false)}<style>${baseStylesFor(dark, false)}</style></head>` +
   `<body>${renderTextWithQuoteToggle(rawText.replace(/\s+$/, ""))}</body></html>`;
 
 export const extractRawTextBody = (

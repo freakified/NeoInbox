@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 0.28);
+  background: var(--color-md-scrim);
   padding: 24px;
 }
 
@@ -13,7 +13,7 @@
   width: min(440px, 100%);
   border: none;
   border-radius: 2px;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-2);
   padding: 20px;
 }
@@ -45,8 +45,8 @@
 }
 
 .optionActive {
-  background: rgb(26 115 232 / 0.07);
-  border-color: rgb(26 115 232 / 0.3);
+  background: var(--color-md-accent-tint-subtle);
+  border-color: var(--color-md-accent-border);
 }
 
 .optionRow {
@@ -63,7 +63,7 @@
 }
 
 .option .optionRow:hover {
-  background: #f5f5f5;
+  background: var(--color-md-hover);
 }
 
 .radio {
@@ -112,6 +112,7 @@
   border: 1px solid var(--color-md-divider);
   border-radius: 4px;
   font-size: 13px;
+  background: var(--color-md-surface);
   color: var(--color-md-on-surface);
 }
 
@@ -127,8 +128,8 @@
   margin: 0 10px 8px 36px;
   padding: 6px 8px;
   border-radius: 4px;
-  background: rgb(217 48 37 / 0.08);
-  color: #b3261e;
+  background: var(--color-danger-tint-subtle);
+  color: var(--color-danger-dark);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -147,7 +148,7 @@
   margin-top: 12px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: #f5f5f5;
+  background: var(--color-md-surface-muted);
   color: var(--color-md-secondary-text);
   font-size: 12.5px;
   line-height: 1.45;
@@ -191,17 +192,17 @@
 }
 
 .cancelBtn:hover {
-  background: #f5f5f5;
+  background: var(--color-md-hover);
   color: var(--color-md-on-surface);
 }
 
 .confirmBtn {
-  background: var(--color-md-primary);
-  color: #fff;
+  background: var(--color-md-primary-btn-bg);
+  color: var(--color-md-primary-btn-text);
 }
 
 .confirmBtn:hover {
-  background: #0b57d0;
+  background: var(--color-md-primary-btn-hover);
 }
 
 .confirmBtn:disabled {

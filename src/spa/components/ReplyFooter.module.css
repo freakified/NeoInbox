@@ -3,7 +3,7 @@
   gap: 8px;
   padding: 12px 20px;
   border-top: 1px solid var(--color-md-divider);
-  background: #fafafa;
+  background: var(--color-md-surface-subtle);
 }
 
 .btn {
@@ -13,14 +13,14 @@
   padding: 6px 16px;
   border-radius: 4px;
   border: 1px solid var(--color-md-divider);
-  background: #fff;
+  background: var(--color-md-surface);
   font-size: 14px;
   color: var(--color-md-on-surface);
   cursor: pointer;
 }
 
 .btn:hover {
-  background: #f5f5f5;
+  background: var(--color-md-hover);
 }
 
 .btnIcon {

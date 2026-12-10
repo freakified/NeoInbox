@@ -25,7 +25,7 @@
 }
 
 .allAvatar {
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   color: var(--color-md-primary-dark);
 }
 
@@ -40,7 +40,7 @@
   padding: 6px 0;
   border: none;
   border-radius: 2px;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-2);
   overflow-x: hidden;
 }
@@ -61,7 +61,7 @@
 }
 
 .item:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-md-hover-subtle);
 }
 
 .itemStatic {
@@ -73,11 +73,11 @@
 }
 
 .itemActive {
-  background: rgba(66, 133, 244, 0.1);
+  background: var(--color-md-accent-tint-subtle);
 }
 
 .itemActive:hover {
-  background: rgba(66, 133, 244, 0.16);
+  background: var(--color-md-accent-tint-medium);
 }
 
 .itemAvatar {

@@ -17,8 +17,8 @@
 }
 
 .groupOn {
-  background: rgb(26 115 232 / 0.07);
-  border-color: rgb(26 115 232 / 0.3);
+  background: var(--color-md-accent-tint-subtle);
+  border-color: var(--color-md-accent-border);
 }
 
 .groupRow {
@@ -43,7 +43,7 @@
 }
 
 .group .groupMain:hover {
-  background: #f5f5f5;
+  background: var(--color-md-hover);
 }
 
 .checkbox {
@@ -58,13 +58,13 @@
 }
 
 .groupOn .checkbox {
-  border-color: var(--color-md-primary);
-  background: var(--color-md-primary);
+  border-color: var(--color-md-primary-btn-bg);
+  background: var(--color-md-primary-btn-bg);
 }
 
 .checkIcon {
   font-size: 14px;
-  color: #fff;
+  color: var(--color-md-primary-btn-text);
 }
 
 .groupText {
@@ -100,17 +100,17 @@
   padding: 3px 10px;
   font-size: 12px;
   cursor: pointer;
-  background: #fff;
+  background: var(--color-md-surface);
   color: var(--color-md-secondary-text);
 }
 
 .type:hover {
-  background: #f5f5f5;
+  background: var(--color-md-hover);
   color: var(--color-md-on-surface);
 }
 
 .typeOn {
-  background: rgb(26 115 232 / 0.12);
+  background: var(--color-md-accent-tint-medium);
   color: var(--color-md-primary);
   font-weight: 500;
 }

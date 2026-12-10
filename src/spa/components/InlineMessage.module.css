@@ -1,5 +1,5 @@
 .message {
-  background: #fff;
+  background: var(--color-md-surface-elevated);
 }
 
 .header {
@@ -67,12 +67,12 @@
 .sender {
   font-size: 14px;
   flex-shrink: 0;
-  color: #525252;
+  color: var(--color-md-text-body);
 }
 
 .senderUnread {
   font-weight: 600;
-  color: #171717;
+  color: var(--color-md-text-strong);
 }
 
 .openHeaderAddresses {
@@ -82,7 +82,7 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 2px 8px;
-  color: #525252;
+  color: var(--color-md-text-body);
   font-size: 14px;
   line-height: 1.35;
 }
@@ -96,13 +96,13 @@
 }
 
 .senderOpen {
-  color: #171717;
+  color: var(--color-md-text-strong);
   font-weight: 600;
   flex-shrink: 0;
 }
 
 .toLabel {
-  color: #737373;
+  color: var(--color-md-secondary-text);
   flex-shrink: 0;
 }
 
@@ -112,25 +112,25 @@
 }
 
 .recipient {
-  color: #525252;
+  color: var(--color-md-text-body);
 }
 
 .draftBadge {
-  color: #c5221f;
+  color: var(--color-danger);
   font-weight: 600;
   flex-shrink: 0;
 }
 
 .date {
   font-size: 12px;
-  color: #a3a3a3;
+  color: var(--color-md-text-muted);
   flex-shrink: 0;
   margin-left: auto;
 }
 
 .preview {
   margin-top: 4px;
-  color: #737373;
+  color: var(--color-md-secondary-text);
   font-size: 13px;
   line-height: 1.35;
   overflow: hidden;

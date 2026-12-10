@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 0.28);
+  background: var(--color-md-scrim);
   padding: 24px;
 }
 
@@ -18,7 +18,7 @@
   padding: 20px 24px 16px;
   border: none;
   border-radius: 2px;
-  background: var(--color-md-surface);
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-3);
 }
 

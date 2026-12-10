@@ -4,6 +4,8 @@ import { CATEGORIES } from "../../../shared/categories";
 import { normalizeRuleValue, ruleTypeLabel } from "../../../shared/routeRules";
 import type { BuiltinCategory, Category, RouteRuleRecord, Thread } from "../../../shared/types";
 import { useMailStore, useRouteRules } from "../../../store/mailStore";
+import { bundleForegroundColor } from "../../lib/bundleColors";
+import { useResolvedTheme } from "../../lib/themePrefs";
 import { Icon } from "../Icon";
 import s from "../BundleManagerModal.module.css";
 import {
@@ -177,6 +179,7 @@ export const BuiltinBundleEditor = ({
   settings?: React.ReactNode;
 }) => {
   const meta = category === "personal" ? { ...CATEGORIES.personal, ...EXCLUSIONS } : CATEGORIES[category];
+  const theme = useResolvedTheme();
   const routeRules = useRouteRules();
   const deleteRouteRule = useMailStore((st) => st.deleteRouteRule);
   const rules = routeRules.filter((r) => r.target === category);
@@ -184,7 +187,11 @@ export const BuiltinBundleEditor = ({
   return (
     <div className={s.editor}>
       <div className={s.editorHeader}>
-        <Icon name={meta.icon} className={s.editorIcon} style={{ color: meta.color }} />
+        <Icon
+          name={meta.icon}
+          className={s.editorIcon}
+          style={{ color: bundleForegroundColor(meta.color, theme) }}
+        />
         <div>
           <h3 className={s.editorTitle}>{meta.name}</h3>
           <p className={s.editorDesc}>
@@ -265,6 +272,7 @@ export const CustomBundleEditor = ({
   onDelete: () => void;
   conflict?: string;
 }) => {
+  const theme = useResolvedTheme();
   const routeRules = useRouteRules();
   const deleteRouteRule = useMailStore((st) => st.deleteRouteRule);
   const savedRules = routeRules.filter((r) => r.target === form.id);
@@ -289,7 +297,11 @@ export const CustomBundleEditor = ({
   return (
     <div className={s.editor}>
       <div className={s.editorHeader}>
-        <Icon name={form.icon} className={s.editorIcon} style={{ color: form.color }} />
+        <Icon
+          name={form.icon}
+          className={s.editorIcon}
+          style={{ color: bundleForegroundColor(form.color, theme) }}
+        />
         <div>
           <h3 className={s.editorTitle}>{form.name.trim() || "Custom bundle"}</h3>
         </div>
@@ -317,7 +329,7 @@ export const CustomBundleEditor = ({
                 key={color}
                 type="button"
                 className={clsx(s.colorSwatch, form.color === color && s.colorSwatchActive)}
-                style={{ backgroundColor: color }}
+                style={{ backgroundColor: bundleForegroundColor(color, theme) }}
                 onClick={() => onFormChange({ color })}
                 title={color}
               />
@@ -350,7 +362,16 @@ export const CustomBundleEditor = ({
                         title={icon}
                         aria-label={`Use ${icon.replaceAll("_", " ")} icon`}
                       >
-                        <Icon name={icon} className={s.iconOptionIcon} style={{ color: form.icon === icon ? form.color : undefined }} />
+                        <Icon
+                          name={icon}
+                          className={s.iconOptionIcon}
+                          style={{
+                            color:
+                              form.icon === icon
+                                ? bundleForegroundColor(form.color, theme)
+                                : undefined,
+                          }}
+                        />
                       </button>
                     ))}
                   </div>

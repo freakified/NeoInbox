@@ -1,6 +1,6 @@
 /* A soft highlighter rather than bold: unread subjects are bold already. */
 .mark {
-  background: #fde293;
-  color: inherit;
+  background: var(--color-md-highlight-bg);
+  color: var(--color-md-highlight-text);
   border-radius: 2px;
 }

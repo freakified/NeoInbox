@@ -67,8 +67,8 @@
     rgba(4, 38, 42, 0.35) 0%,
     rgba(11, 79, 86, 0) 38%,
     rgba(58, 130, 138, 0.55) 62%,
-    rgba(150, 196, 200, 0.85) 80%,
-    #e5e5e5 100%
+    rgba(150, 196, 200, 0.45) 80%,
+    var(--color-md-surface-well) 100%
   );
 }
 
@@ -154,7 +154,7 @@
   z-index: 1;
   width: var(--bundle-inner-width);
   margin: 0 auto 8px;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-2);
 }
 
@@ -164,7 +164,7 @@
   gap: 24px;
   width: 100%;
   padding: 14px 24px;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--color-md-divider);
 }
 
 .itineraryRow:first-child {
@@ -173,7 +173,7 @@
 
 .itineraryIcon {
   font-size: 26px;
-  color: #2d57c8;
+  color: var(--color-md-primary-dark);
   flex-shrink: 0;
 }
 

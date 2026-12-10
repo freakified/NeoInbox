@@ -6,13 +6,13 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgb(0 0 0 / 0.32);
+  background: var(--color-md-scrim);
 }
 
 .dialog {
   width: min(920px, 100%);
   max-height: min(720px, calc(100vh - 48px));
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   border: none;
   border-radius: 2px;
   box-shadow: var(--shadow-elevation-4);
@@ -74,7 +74,7 @@
   overflow-y: auto;
   padding: 12px 8px;
   border-right: 1px solid var(--color-md-divider);
-  background: #f5f5f5;
+  background: var(--color-md-surface-subtle);
 }
 
 .sideSectionLabel {
@@ -110,7 +110,7 @@
 }
 
 .sideAddBtn:hover {
-  background: #e0e0e0;
+  background: var(--color-md-hover);
   color: var(--color-md-on-surface);
 }
 
@@ -138,11 +138,11 @@
 }
 
 .bundleNavItem:hover {
-  background: #eeeeee;
+  background: var(--color-md-hover);
 }
 
 .bundleNavItemActive {
-  background: #e3f2fd;
+  background: var(--color-md-accent-tint-soft);
   color: var(--color-md-primary);
 }
 
@@ -155,7 +155,7 @@
   gap: 10px;
   border-radius: 2px;
   padding: 4px 12px;
-  background: #fff;
+  background: var(--color-md-surface);
   box-shadow: inset 0 0 0 1px var(--color-md-primary);
 }
 
@@ -201,6 +201,10 @@
   min-height: 0;
   overflow-y: auto;
   padding: 24px;
+}
+
+:global(:root[data-theme="dark"]) .content {
+  background: var(--color-md-surface-subtle);
 }
 
 .editor {
@@ -344,7 +348,7 @@
 }
 
 .colorSwatchActive {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--color-md-on-surface);
+  box-shadow: 0 0 0 2px var(--color-md-surface-elevated), 0 0 0 4px var(--color-md-on-surface);
 }
 
 .iconSearch {
@@ -368,7 +372,7 @@
   z-index: 1;
   margin: 0 0 5px;
   padding: 2px 0;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   color: var(--color-md-secondary-text);
   font-size: 11px;
   font-weight: 600;
@@ -398,7 +402,7 @@
 
 .iconOptionActive {
   border-color: var(--color-md-primary);
-  background: #e3f2fd;
+  background: var(--color-md-accent-tint-soft);
 }
 
 .iconOptionIcon {
@@ -419,7 +423,7 @@
   border: none;
   border-radius: 2px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--color-md-surface);
   box-shadow: var(--shadow-material-card);
 }
 
@@ -457,8 +461,8 @@
 }
 
 @keyframes rule-highlight-flash {
-  0% { background: #e3f2fd; }
-  100% { background: #fff; }
+  0% { background: var(--color-md-accent-tint-soft); }
+  100% { background: var(--color-md-surface); }
 }
 
 .ruleBadge {
@@ -472,12 +476,12 @@
 }
 
 .ruleBadgeWins {
-  background: #e6f4ea;
-  color: #137333;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .ruleBadgeOutranked {
-  background: #f1f3f4;
+  background: var(--color-md-surface-pill);
   color: var(--color-md-secondary-text);
 }
 
@@ -488,8 +492,8 @@
   margin-bottom: 16px;
   padding: 8px 10px;
   border-radius: 4px;
-  background: #e8f0fe;
-  color: #174ea6;
+  background: var(--color-md-accent-tint);
+  color: var(--color-md-accent-tint-text);
   font-size: 12.5px;
   line-height: 1.45;
 }
@@ -517,7 +521,7 @@
 }
 
 .threadSummaryAction:hover:not(:disabled) {
-  background: rgba(26, 115, 232, 0.12);
+  background: var(--color-md-accent-tint-medium);
 }
 
 .threadSummaryAction:disabled {
@@ -545,7 +549,7 @@
 }
 
 .ruleDeleteIcon {
-  color: #d93025;
+  color: var(--color-danger);
 }
 
 .emptyText {
@@ -579,8 +583,8 @@
   gap: 6px;
   padding: 6px 8px;
   border-radius: 4px;
-  background: #fef7e0;
-  color: #7a5900;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
   font-size: 12px;
   line-height: 1.35;
 }
@@ -617,7 +621,7 @@
 
 .ruleChoiceActive {
   color: var(--color-md-primary);
-  background: #e3f2fd;
+  background: var(--color-md-accent-tint-soft);
 }
 
 .ruleChoice:disabled,
@@ -723,15 +727,19 @@
 }
 
 .checkInput:checked {
-  border-color: var(--color-md-primary);
-  background: var(--color-md-primary)
+  border-color: var(--color-md-primary-btn-bg);
+  background: var(--color-md-primary-btn-bg)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M5 12l5 5 9-10'/%3E%3C/svg%3E")
     center / 14px no-repeat;
 }
 
+:global(:root[data-theme="dark"]) .checkInput:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23212121' stroke-width='3' d='M5 12l5 5 9-10'/%3E%3C/svg%3E");
+}
+
 .checkInput:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 8px rgba(66, 133, 244, 0.15);
+  box-shadow: 0 0 0 8px var(--color-md-accent-tint-medium);
 }
 
 .sectionDisabled {
@@ -755,37 +763,37 @@
 
 .primaryBtn,
 .saveBtn {
-  background: var(--color-md-primary);
-  color: #fff;
+  background: var(--color-md-primary-btn-bg);
+  color: var(--color-md-primary-btn-text);
   box-shadow: var(--shadow-elevation-1);
 }
 
 .primaryBtn:hover:not(:disabled),
 .saveBtn:hover:not(:disabled) {
-  background: var(--color-md-primary-dark);
+  background: var(--color-md-primary-btn-hover);
   box-shadow: var(--shadow-elevation-2);
 }
 
 .primaryBtn:disabled,
 .saveBtn:disabled {
-  background: #e0e0e0;
+  background: var(--color-md-divider);
   box-shadow: none;
-  color: #9e9e9e;
+  color: var(--color-md-text-muted);
   cursor: default;
 }
 
 .deleteBtn {
   margin-right: auto;
   background: transparent;
-  color: #d93025;
+  color: var(--color-danger);
 }
 
 .deleteBtn:hover {
-  background: #fce8e6;
+  background: var(--color-danger-tint);
 }
 
 .deleteBtn:disabled {
-  color: #bdbdbd;
+  color: var(--color-md-text-muted);
   cursor: default;
 }
 
@@ -817,7 +825,7 @@
   flex: 1 1 200px;
   height: 4px;
   border-radius: 2px;
-  background: #e0e0e0;
+  background: var(--color-md-divider);
   overflow: hidden;
 }
 
@@ -840,7 +848,7 @@
 }
 
 .textBtn:hover {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--color-md-hover-faint);
 }
 
 .scanBarIndeterminate {
@@ -887,12 +895,12 @@
 
 .statusOk,
 .statusOk .statusIcon {
-  color: #388e3c;
+  color: var(--color-success-text);
 }
 
 .statusWarn,
 .statusWarn .statusIcon {
-  color: #e65100;
+  color: var(--color-snooze);
 }
 
 .statusAction {

@@ -8,7 +8,7 @@
   margin: 0;
   padding: 8px 0;
   list-style: none;
-  background: var(--color-md-surface);
+  background: var(--color-md-surface-elevated);
   border-top: 1px solid var(--color-md-divider);
   border-radius: 0 0 2px 2px;
   box-shadow: var(--shadow-elevation-2);

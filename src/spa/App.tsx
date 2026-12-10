@@ -39,7 +39,9 @@ import { ShortcutsHelp } from "./components/ShortcutsHelp";
 import { ThreadRow } from "./components/ThreadRow";
 import { Toaster } from "./components/Toaster";
 import { overlayIsOpen } from "./lib/overlays";
+import { bundleForegroundColor, headerBackgroundColor } from "./lib/bundleColors";
 import { moveRowFocus } from "./lib/rowNavigation";
+import { useResolvedTheme } from "./lib/themePrefs";
 import { focusToggleAfterChange } from "./lib/toggleFocus";
 import { useRovingFocus } from "./lib/useRovingFocus";
 import { useSelection, visibleThreadIds } from "./lib/selection";
@@ -109,15 +111,15 @@ const headerForView = (
   if (view.type === "snoozed") return { title: "Snoozed", color: "#DF742C" };
   if (view.type === "draft") return { title: "Drafts", color: "#C5221F" };
   if (view.type === "done") return { title: "Done", color: "#5CA46F" };
-  if (view.type === "sent") return { title: "Sent", color: "var(--color-md-primary)" };
-  if (view.type === "reminders") return { title: "Reminders", color: "var(--color-md-primary)" };
+  if (view.type === "sent") return { title: "Sent", color: "var(--color-md-header)" };
+  if (view.type === "reminders") return { title: "Reminders", color: "var(--color-md-header)" };
   if (view.type === "trips") return { title: "Trips", color: "#3F51B5" };
   if (view.type === "search") return { title: "Search", color: "#546E7A" };
   if (view.type === "bundle") {
     const meta = getCategoryMeta(view.category, customBundles);
     return { title: meta.name, color: meta.color };
   }
-  return { title: "Inbox", color: "var(--color-md-primary)" };
+  return { title: "Inbox", color: "var(--color-md-header)" };
 };
 
 // Reminders live in the stream but are never part of bulk sweeps.
@@ -190,6 +192,7 @@ const limitSections = (
 };
 
 export const App = () => {
+  const theme = useResolvedTheme();
   const init = useMailStore((st) => st.init);
   const hydrated = useHydrated();
   const sync = useSyncProgress();
@@ -589,7 +592,12 @@ export const App = () => {
       <header
         ref={headerRef}
         className={s.header}
-        style={{ backgroundColor: selecting ? SELECTION_HEADER_COLOR : header.color }}
+        style={{
+          backgroundColor: headerBackgroundColor(
+            selecting ? SELECTION_HEADER_COLOR : header.color,
+            theme,
+          ),
+        }}
       >
         {selecting ? (
           <SelectionBar
@@ -772,19 +780,19 @@ export const App = () => {
           <nav className={s.drawerNav} data-arrow-keys onKeyDown={navKeyDown}>
             <div className={s.drawerGroup}>
               <button type="button" {...navProps({ type: "inbox" })} onClick={() => navigate({ type: "inbox" })}>
-                <Icon name="inbox" className={s.navIcon} style={{ color: "#4285F4" }} />
+                <Icon name="inbox" className={s.navIcon} style={{ color: "var(--color-md-primary)" }} />
                 <span>Inbox</span>
               </button>
               <button type="button" {...navProps({ type: "snoozed" })} onClick={() => navigate({ type: "snoozed" })}>
                 <Icon
                   name="schedule"
                   className={s.navIcon}
-                  style={{ color: "#DF742C", fontVariationSettings: "'FILL' 0" }}
+                  style={{ color: "var(--color-snooze)", fontVariationSettings: "'FILL' 0" }}
                 />
                 <span>Snoozed</span>
               </button>
               <button type="button" {...navProps({ type: "done" })} onClick={() => navigate({ type: "done" })}>
-                <Icon name="done" className={s.navIcon} style={{ color: "#0F9D58" }} />
+                <Icon name="done" className={s.navIcon} style={{ color: "var(--color-done)" }} />
                 <span>Done</span>
               </button>
             </div>
@@ -829,7 +837,11 @@ export const App = () => {
                   {...navProps({ type: "trips" })}
                   onClick={() => navigate({ type: "trips" })}
                 >
-                  <Icon name="travel" className={s.navIcon} style={{ color: TRIP_COLOR }} />
+                  <Icon
+                    name="travel"
+                    className={s.navIcon}
+                    style={{ color: bundleForegroundColor(TRIP_COLOR, theme) }}
+                  />
                   <span>Trips</span>
                 </button>
               )}
@@ -843,7 +855,7 @@ export const App = () => {
                   <Icon
                     name={meta.icon}
                     className={s.navIcon}
-                    style={{ color: meta.color }}
+                    style={{ color: bundleForegroundColor(meta.color, theme) }}
                   />
                   <span>{meta.name}</span>
                 </button>

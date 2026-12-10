@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 0.28);
+  background: var(--color-md-scrim);
   padding: 24px;
 }
 
@@ -13,7 +13,7 @@
   width: min(360px, 100%);
   border: none;
   border-radius: 2px;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-2);
   padding: 18px;
 }
@@ -55,15 +55,15 @@
 }
 
 .cancelBtn:hover {
-  background: #f5f5f5;
+  background: var(--color-md-hover);
   color: var(--color-md-on-surface);
 }
 
 .okBtn {
-  background: var(--color-md-primary);
-  color: #fff;
+  background: var(--color-md-primary-btn-bg);
+  color: var(--color-md-primary-btn-text);
 }
 
 .okBtn:hover {
-  background: #0b57d0;
+  background: var(--color-md-primary-btn-hover);
 }

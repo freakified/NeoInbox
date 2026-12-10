@@ -54,7 +54,7 @@
 
 .btnActive,
 .btnActive:hover {
-  background: #e8f0fe;
+  background: var(--color-md-accent-tint);
 }
 
 .btnActive .icon {
@@ -101,5 +101,5 @@
 }
 
 .applyBtn:hover {
-  background: #e8f0fe;
+  background: var(--color-md-accent-tint);
 }

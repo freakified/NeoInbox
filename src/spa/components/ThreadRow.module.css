@@ -39,9 +39,9 @@
 /* Hovered, or selection mode: an empty checkbox where the initial was. */
 .avatar:hover,
 .avatarSelecting {
-  background: #fff;
-  box-shadow: inset 0 0 0 2px #9e9e9e;
-  color: #9e9e9e;
+  background: var(--color-md-surface);
+  box-shadow: inset 0 0 0 2px var(--color-md-text-muted);
+  color: var(--color-md-text-muted);
 }
 
 .avatar:hover .avatarInitial,
@@ -62,9 +62,9 @@
 
 .avatarSelected,
 .avatarSelected:hover {
-  background: var(--color-md-primary);
+  background: var(--color-md-primary-btn-bg);
   box-shadow: none;
-  color: #fff;
+  color: var(--color-md-primary-btn-text);
 }
 
 .snoozeDue {
@@ -91,7 +91,7 @@
 }
 
 .draftLabel {
-  color: #c5221f;
+  color: var(--color-danger);
   font-weight: 600;
 }
 

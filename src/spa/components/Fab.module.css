@@ -30,7 +30,7 @@
 }
 
 .itemLabel {
-  background: rgba(66, 66, 66, 0.92);
+  background: var(--color-fab-label-bg);
   color: #fff;
   font-size: 12px;
   font-weight: 500;
@@ -44,7 +44,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-2);
   display: flex;
   align-items: center;

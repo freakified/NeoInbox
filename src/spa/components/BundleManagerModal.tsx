@@ -7,6 +7,8 @@ import { suggestRuleType } from "../../shared/ruleSuggestion";
 import { parseRecipientEmails, parseSender } from "../../shared/senders";
 import type { BuiltinCategory, Category, Thread } from "../../shared/types";
 import { useCustomBundles, useMailStore, useRouteRules } from "../../store/mailStore";
+import { bundleForegroundColor } from "../lib/bundleColors";
+import { useResolvedTheme } from "../lib/themePrefs";
 import { Icon } from "./Icon";
 import s from "./BundleManagerModal.module.css";
 import {
@@ -58,6 +60,7 @@ export const BundleManagerModal = ({
   const tripsEnabled = useMailStore((st) => st.tripsEnabled);
 
   const firstMessage = thread?.messages[0];
+  const theme = useResolvedTheme();
   const sender = useMemo(
     () => parseSender(firstMessage?.author ?? ""),
     [firstMessage?.author],
@@ -389,7 +392,11 @@ export const BundleManagerModal = ({
                 className={clsx(s.bundleNavItem, paneKey(selected) === "trips" && s.bundleNavItemActive)}
                 onClick={() => choose({ kind: "trips" })}
               >
-                <Icon name="travel" className={s.navIcon} style={{ color: TRIP_COLOR }} />
+                <Icon
+                  name="travel"
+                  className={s.navIcon}
+                  style={{ color: bundleForegroundColor(TRIP_COLOR, theme) }}
+                />
                 <span className={s.navName}>Trips</span>
               </button>
             ) : (
@@ -398,7 +405,11 @@ export const BundleManagerModal = ({
                 className={clsx(s.bundleNavItem, paneKey(selected) === "builtin:travel" && s.bundleNavItemActive)}
                 onClick={() => choose({ kind: "builtin", id: "travel" })}
               >
-                <Icon name={CATEGORIES.travel.icon} className={s.navIcon} style={{ color: CATEGORIES.travel.color }} />
+                <Icon
+                  name={CATEGORIES.travel.icon}
+                  className={s.navIcon}
+                  style={{ color: bundleForegroundColor(CATEGORIES.travel.color, theme) }}
+                />
                 <span className={s.navName}>{CATEGORIES.travel.name}</span>
                 {travelRuleCount > 0 && <span className={s.navCount}>{travelRuleCount}</span>}
               </button>
@@ -414,7 +425,11 @@ export const BundleManagerModal = ({
                   className={clsx(s.bundleNavItem, selectedKey === `builtin:${cat}` && s.bundleNavItemActive)}
                   onClick={() => choose({ kind: "builtin", id: cat })}
                 >
-                  <Icon name={meta.icon} className={s.navIcon} style={{ color: meta.color }} />
+                  <Icon
+                    name={meta.icon}
+                    className={s.navIcon}
+                    style={{ color: bundleForegroundColor(meta.color, theme) }}
+                  />
                   <span className={s.navName}>{meta.name}</span>
                   {count > 0 && <span className={s.navCount}>{count}</span>}
                 </button>
@@ -429,7 +444,11 @@ export const BundleManagerModal = ({
                   className={clsx(s.bundleNavItem, paneKey(selected) === `custom:${bundle.id}` && s.bundleNavItemActive)}
                   onClick={() => choose({ kind: "custom", id: bundle.id })}
                 >
-                  <Icon name={meta.icon} className={s.navIcon} style={{ color: meta.color }} />
+                  <Icon
+                    name={meta.icon}
+                    className={s.navIcon}
+                    style={{ color: bundleForegroundColor(meta.color, theme) }}
+                  />
                   <span className={s.navName}>{meta.name}</span>
                   <span className={s.navCount}>{routeRules.filter((r) => r.target === bundle.id).length}</span>
                 </button>
@@ -437,7 +456,11 @@ export const BundleManagerModal = ({
             })}
             {addingBundle && (
               <div className={s.inlineAddRow}>
-                <Icon name="label" className={s.navIcon} style={{ color: PRESET_COLORS[0] }} />
+                <Icon
+                  name="label"
+                  className={s.navIcon}
+                  style={{ color: bundleForegroundColor(PRESET_COLORS[0]!, theme) }}
+                />
                 <input
                   ref={newBundleInputRef}
                   type="text"

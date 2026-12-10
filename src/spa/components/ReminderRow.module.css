@@ -22,14 +22,14 @@
   /* See ThreadRow: keeps the clock from pushing the badge below centre. */
   height: 14px;
   gap: 8px;
-  color: #df742c;
+  color: var(--color-snooze);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
 }
 
 .snoozeIcon {
-  color: #df742c;
+  color: var(--color-snooze);
   font-size: 20px;
 }
 

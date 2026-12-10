@@ -7,12 +7,12 @@
   height: 71px;
   padding: 0 12px 0 20px;
   border-top: 1px solid var(--color-md-divider);
-  background: #f6f6f6;
+  background: var(--color-md-surface-subtle);
   transition: background-color 150ms ease;
 }
 
 .bar:hover {
-  background: #fff;
+  background: var(--color-md-surface-elevated);
 }
 
 .barAvatar {
@@ -80,7 +80,7 @@
   /* Puts the avatar where it sits on the 71px collapsed bar: (71 - 1 - 36) / 2. */
   padding: 17px 20px 12px;
   border-top: 1px solid var(--color-md-divider);
-  background: #fff;
+  background: var(--color-md-surface-elevated);
 }
 
 .kindTrigger {
@@ -117,7 +117,7 @@
   min-width: 160px;
   padding: 6px 0;
   border-radius: 2px;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-2);
 }
 
@@ -150,7 +150,7 @@
   flex-shrink: 0;
   align-self: center;
   padding-right: 4px;
-  color: #c5221f;
+  color: var(--color-danger);
   font-size: 14px;
   font-weight: 600;
 }
@@ -161,12 +161,12 @@
   gap: 16px;
   padding: 12px 12px 12px 20px;
   border-top: 1px solid var(--color-md-divider);
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   cursor: pointer;
 }
 
 .draftCard:hover {
-  background: #fafafa;
+  background: var(--color-md-surface-subtle);
 }
 
 .draftCard:focus-visible {
@@ -216,7 +216,7 @@
   flex-shrink: 0;
   margin-left: auto;
   font-size: 12px;
-  color: #a3a3a3;
+  color: var(--color-md-text-muted);
 }
 
 .draftSnippet {

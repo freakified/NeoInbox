@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import type { PendingReply } from "../../store/mailStore";
 import { avatarColor, senderInitial, senderName } from "../lib/avatar";
 import { buildComposedSrcdoc } from "../lib/srcdoc";
+import { useResolvedTheme } from "../lib/themePrefs";
 import { useIframeAutoHeight } from "../lib/useIframeAutoHeight";
 import { Icon } from "./Icon";
 import { AddressList, displayAddressList } from "./InlineMessage";
@@ -16,7 +17,11 @@ import s from "./PendingMessage.module.css";
  */
 export const PendingMessage = ({ reply }: { reply: PendingReply }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const srcdoc = useMemo(() => buildComposedSrcdoc(reply.text, reply.html), [reply.html, reply.text]);
+  const dark = useResolvedTheme() === "dark";
+  const srcdoc = useMemo(
+    () => buildComposedSrcdoc(reply.text, reply.html, dark),
+    [dark, reply.html, reply.text],
+  );
   const { height, onLoad } = useIframeAutoHeight(iframeRef, srcdoc);
   const name = senderName(reply.author);
 

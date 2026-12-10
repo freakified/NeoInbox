@@ -1,6 +1,8 @@
 import { CATEGORIES, visibleCategories } from "../../shared/categories";
 import type { BuiltinCategory, Category, TripRecord } from "../../shared/types";
 import { useCustomBundles, useMailStore } from "../../store/mailStore";
+import { bundleForegroundColor } from "../lib/bundleColors";
+import { useResolvedTheme } from "../lib/themePrefs";
 import { Icon } from "./Icon";
 import { TRIP_COLOR } from "./TripSliceRow";
 import s from "./BundleMenu.module.css";
@@ -49,6 +51,7 @@ export const MoveDestinations = ({
 }) => {
   const customBundles = useCustomBundles();
   const tripsEnabled = useMailStore((st) => st.tripsEnabled);
+  const theme = useResolvedTheme();
 
   return (
     <>
@@ -58,7 +61,7 @@ export const MoveDestinations = ({
             key={cat}
             name={CATEGORIES[cat].name}
             icon={CATEGORIES[cat].icon}
-            color={CATEGORIES[cat].color}
+            color={bundleForegroundColor(CATEGORIES[cat].color, theme)}
             current={currentCategory === cat}
             onClick={() => onCategory(cat)}
           />
@@ -68,7 +71,7 @@ export const MoveDestinations = ({
             key={bundle.id}
             name={bundle.name}
             icon={bundle.icon}
-            color={bundle.color}
+            color={bundleForegroundColor(bundle.color, theme)}
             current={currentCategory === bundle.id}
             onClick={() => onCategory(bundle.id)}
           />
@@ -78,7 +81,7 @@ export const MoveDestinations = ({
             key={trip.id}
             name={trip.name}
             icon="travel"
-            color={TRIP_COLOR}
+            color={bundleForegroundColor(TRIP_COLOR, theme)}
             current={currentTripId === trip.id}
             onClick={() => onTrip(trip.id)}
           />

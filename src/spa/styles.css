@@ -12,21 +12,85 @@ html {
 }
 
 :root {
+  color-scheme: light;
   --font-sans: 'Roboto', sans-serif;
 
+  /* Brand & accent */
   --color-md-primary: #4285f4;
   --color-md-primary-dark: #1a73e8;
+  --color-md-primary-hover: #0b57d0;
+  --color-md-primary-btn-bg: #1a73e8;
+  --color-md-primary-btn-hover: #0b57d0;
+  --color-md-primary-btn-text: #ffffff;
+  --color-md-header: #4285f4;
+  --color-md-pin-knob-off: #5793fc;
+
+  /* Surfaces */
   --color-md-surface: #ffffff;
+  --color-md-surface-elevated: #ffffff;
+  --color-md-surface-subtle: #fafafa;
+  --color-md-row-hover: #fafafa;
+  --color-md-surface-muted: #f5f5f5;
+  --color-md-surface-pill: #f1f3f4;
+  --color-md-surface-well: #e5e5e5;
   --color-md-background: #f5f5f5;
+
+  /* Text & icons */
   --color-md-on-surface: #212121;
+  --color-md-text-strong: #171717;
+  --color-md-text-body: #525252;
   --color-md-secondary-text: #757575;
+  --color-md-text-muted: #9e9e9e;
+  --color-md-text-disabled: rgba(0, 0, 0, 0.26);
   --color-md-icon: rgba(0, 0, 0, 0.6);
+
+  /* Borders & interactive fills */
   --color-md-divider: #e0e0e0;
+  --color-md-border-strong: #d4d4d4;
   --color-md-field-underline: #bdbdbd;
   --color-md-hover: #eeeeee;
-  /* Inbox's state colours: a done check, a snooze clock. */
+  --color-md-hover-subtle: rgba(0, 0, 0, 0.06);
+  --color-md-hover-faint: rgba(0, 0, 0, 0.04);
+  --color-md-nav-active: #e8e8e8;
+  --color-md-scrim: rgb(0 0 0 / 0.28);
+
+  /* Tinted states */
+  --color-md-accent-tint: #e8f0fe;
+  --color-md-accent-tint-hover: #f1f5fd;
+  --color-md-accent-tint-soft: #e3f2fd;
+  --color-md-accent-tint-text: #174ea6;
+  --color-md-accent-tint-subtle: rgba(26, 115, 232, 0.07);
+  --color-md-accent-tint-medium: rgba(26, 115, 232, 0.12);
+  --color-md-accent-border: rgb(26 115 232 / 0.3);
+  --color-md-notice-bg: #f8fafd;
+  --color-md-highlight-bg: #fde293;
+  --color-md-highlight-text: inherit;
+
+  /* Inbox's state colours: a done check, a snooze clock, alerts. */
   --color-done: #5ca46f;
   --color-snooze: #df742c;
+  --color-danger: #d93025;
+  --color-danger-dark: #b3261e;
+  --color-danger-tint: #fce8e6;
+  --color-danger-tint-subtle: rgb(217 48 37 / 0.08);
+  --color-success-bg: #e6f4ea;
+  --color-success-text: #137333;
+  --color-warning-bg: #fef7e0;
+  --color-warning-text: #7a5900;
+
+  /* Chrome & misc */
+  --color-scrollbar-thumb: rgba(60, 64, 67, 0.24);
+  --color-scrollbar-thumb-hover: rgba(60, 64, 67, 0.36);
+  --color-inbox-zero-sky: #7baaf7;
+  --color-empty-icon: #c4c4c4;
+  --color-compose-header: #404040;
+  --color-toast-bg: #2d2d2d;
+  --color-fab-label-bg: rgba(66, 66, 66, 0.92);
+  --color-chip-bg: #e8eaed;
+  --color-chip-hover: rgb(0 0 0 / 0.08);
+  --color-attach-bg: #eeeeee;
+  --color-attach-thumb: #d6d6d6;
+  --color-attach-hover: #e4e4e4;
 
   --shadow-elevation-1: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.24);
   --shadow-elevation-2: 0 3px 6px rgba(0,0,0,.16), 0 3px 6px rgba(0,0,0,.23);
@@ -34,6 +98,92 @@ html {
   --shadow-elevation-4: 0 14px 28px rgba(0,0,0,.25), 0 10px 10px rgba(0,0,0,.22);
   --shadow-material-card: 0 1px 2px rgba(0,0,0,.24), 0 1px 3px rgba(0,0,0,.12);
   --shadow-material-card-hover: 0 3px 6px rgba(0,0,0,.23), 0 3px 6px rgba(0,0,0,.16);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-md-primary: #8ab4f8;
+  --color-md-primary-dark: #8ab4f8;
+  --color-md-primary-hover: #aecbfa;
+  --color-md-primary-btn-bg: #8ab4f8;
+  --color-md-primary-btn-hover: #aecbfa;
+  --color-md-primary-btn-text: #212121;
+  --color-md-header: #2552a8;
+  --color-md-pin-knob-off: #4a78d1;
+
+  /* Classic Material Design 1 Dark Theme neutral grey hierarchy (darkest -> brightest):
+     #212121 (Grey 900) background -> #303030 (Grey 850) open bundle well ->
+     #424242 (Grey 800) cards/rows -> #4c4c4c elevated surfaces. */
+  --color-md-surface: #424242;
+  --color-md-surface-elevated: #4c4c4c;
+  --color-md-surface-subtle: #363636;
+  --color-md-row-hover: #4a4a4a;
+  --color-md-surface-muted: #525252;
+  --color-md-surface-pill: #575757;
+  --color-md-surface-well: #303030;
+  --color-md-background: #212121;
+
+  /* MD1 Dark Theme white opacities: 100% primary, 70% secondary/icons, 50% hint, 38% disabled. */
+  --color-md-on-surface: #ffffff;
+  --color-md-text-strong: #ffffff;
+  --color-md-text-body: rgba(255, 255, 255, 0.84);
+  --color-md-secondary-text: rgba(255, 255, 255, 0.7);
+  --color-md-text-muted: rgba(255, 255, 255, 0.5);
+  --color-md-text-disabled: rgba(255, 255, 255, 0.38);
+  --color-md-icon: rgba(255, 255, 255, 0.7);
+
+  /* MD1 Dark Theme dividers: 12% white so they adapt across every surface elevation. */
+  --color-md-divider: rgba(255, 255, 255, 0.12);
+  --color-md-border-strong: rgba(255, 255, 255, 0.22);
+  --color-md-field-underline: rgba(255, 255, 255, 0.42);
+  --color-md-hover: rgba(255, 255, 255, 0.08);
+  --color-md-hover-subtle: rgba(255, 255, 255, 0.08);
+  --color-md-hover-faint: rgba(255, 255, 255, 0.05);
+  --color-md-nav-active: rgba(255, 255, 255, 0.1);
+  --color-md-scrim: rgb(0 0 0 / 0.56);
+
+  --color-md-accent-tint: #36465e;
+  --color-md-accent-tint-hover: #3d4f6b;
+  --color-md-accent-tint-soft: #36465e;
+  --color-md-accent-tint-text: #aecbfa;
+  --color-md-accent-tint-subtle: rgba(138, 180, 248, 0.14);
+  --color-md-accent-tint-medium: rgba(138, 180, 248, 0.22);
+  --color-md-accent-border: rgba(138, 180, 248, 0.4);
+  --color-md-notice-bg: #3b3b3b;
+  --color-md-highlight-bg: rgba(253, 226, 147, 0.28);
+  --color-md-highlight-text: #fef0c7;
+
+  --color-done: #81c784;
+  --color-snooze: #ffb74d;
+  --color-danger: #f28b82;
+  --color-danger-dark: #f28b82;
+  --color-danger-tint: rgba(242, 139, 130, 0.18);
+  --color-danger-tint-subtle: rgba(242, 139, 130, 0.12);
+  --color-success-bg: rgba(129, 199, 132, 0.18);
+  --color-success-text: #a5d6a7;
+  --color-warning-bg: rgba(255, 213, 79, 0.16);
+  --color-warning-text: #ffe082;
+
+  --color-scrollbar-thumb: rgba(255, 255, 255, 0.22);
+  --color-scrollbar-thumb-hover: rgba(255, 255, 255, 0.38);
+  --color-inbox-zero-sky: #1e283b;
+  --color-empty-icon: rgba(255, 255, 255, 0.38);
+  --color-compose-header: #212121;
+  --color-toast-bg: #323232;
+  --color-fab-label-bg: #323232;
+  --color-chip-bg: #525252;
+  --color-chip-hover: rgba(255, 255, 255, 0.12);
+  --color-attach-bg: #383838;
+  --color-attach-thumb: #4f4f4f;
+  --color-attach-hover: #484848;
+
+  --shadow-elevation-1: 0 1px 3px rgba(0,0,0,.36), 0 1px 2px rgba(0,0,0,.48);
+  --shadow-elevation-2: 0 3px 6px rgba(0,0,0,.42), 0 3px 6px rgba(0,0,0,.46);
+  --shadow-elevation-3: 0 10px 20px rgba(0,0,0,.5), 0 6px 6px rgba(0,0,0,.42);
+  --shadow-elevation-4: 0 14px 28px rgba(0,0,0,.58), 0 10px 10px rgba(0,0,0,.46);
+  --shadow-material-card: 0 1px 3px rgba(0,0,0,.42), 0 1px 2px rgba(0,0,0,.36);
+  --shadow-material-card-hover: 0 3px 6px rgba(0,0,0,.48), 0 3px 6px rgba(0,0,0,.42);
 }
 
 .material-symbols-rounded {

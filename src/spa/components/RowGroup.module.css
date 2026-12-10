@@ -1,7 +1,7 @@
 .group {
   margin: 0 auto;
   width: 100%;
-  background: #fff;
+  background: var(--color-md-surface);
   box-shadow: var(--shadow-elevation-1);
   overflow: hidden;
 }

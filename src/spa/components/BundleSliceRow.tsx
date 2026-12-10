@@ -4,8 +4,10 @@ import type { Category, Thread } from "../../shared/types";
 import { getCategoryMeta } from "../../shared/categories";
 import { useCustomBundles, useMailStore } from "../../store/mailStore";
 import { senderName } from "../lib/avatar";
+import { bundleForegroundColor } from "../lib/bundleColors";
 import { countNewThreads, getBundleSeenAt, markBundleSeen, useBundleSeenAt } from "../lib/bundleSeen";
 import { groupByBucket } from "../lib/dateBucket";
+import { useResolvedTheme } from "../lib/themePrefs";
 import { focusToggleAfterChange } from "../lib/toggleFocus";
 import { useBulkActions } from "./BulkActionConfirm";
 import { Icon } from "./Icon";
@@ -35,7 +37,9 @@ export const BundleSliceRow = ({
   onOpenThreadChange?: (id: string | null) => void;
 }) => {
   const customBundles = useCustomBundles();
+  const theme = useResolvedTheme();
   const meta = getCategoryMeta(category, customBundles);
+  const bundleColor = bundleForegroundColor(meta.color, theme);
   const { doneMessages, trashMessages } = useBulkActions();
   const openBundleSettings = useMailStore((st) => st.openBundleSettings);
 
@@ -79,7 +83,7 @@ export const BundleSliceRow = ({
       {newCount > 0 && (
         <span
           className={s.newTag}
-          style={{ "--bundle-color": meta.color } as React.CSSProperties}
+          style={{ "--bundle-color": bundleColor } as React.CSSProperties}
         >
           {newCount} new
         </span>
@@ -151,12 +155,12 @@ export const BundleSliceRow = ({
         <RowHeader
           leading={
             <div className={s.iconWrap}>
-              <Icon name={meta.icon} className={s.iconSized} style={{ color: meta.color }} />
+              <Icon name={meta.icon} className={s.iconSized} style={{ color: bundleColor }} />
             </div>
           }
           primary={
             <>
-              <span style={{ color: meta.color }} className={s.bundleName}>
+              <span style={{ color: bundleColor }} className={s.bundleName}>
                 {meta.name}
               </span>
               <span className={s.threadCount}>{threadCountLabel}</span>
@@ -199,7 +203,7 @@ export const BundleSliceRow = ({
               type="button"
               onClick={toggleBundle}
               className={s.bundleTitle}
-              style={{ color: meta.color }}
+              style={{ color: bundleColor }}
               data-row-header=""
               data-row-toggle={bundleKey}
               aria-expanded={true}

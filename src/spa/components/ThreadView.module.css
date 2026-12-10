@@ -4,7 +4,7 @@
   justify-content: space-between;
   padding: 16px 20px;
   border-bottom: 1px solid var(--color-md-divider);
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   position: sticky;
   top: 48px;
   z-index: 2;
@@ -63,7 +63,7 @@
 
 .iconBtn:hover {
   color: var(--color-md-on-surface);
-  background: #f5f5f5;
+  background: var(--color-md-hover);
 }
 
 .iconBtnIcon {
@@ -99,8 +99,8 @@
   width: 100%;
   border: none;
   border-top: 1px solid var(--color-md-divider);
-  background: #fff;
-  color: #737373;
+  background: var(--color-md-surface-elevated);
+  color: var(--color-md-secondary-text);
   padding: 6px 0;
   display: grid;
   justify-items: start;
@@ -110,24 +110,24 @@
 }
 
 .middleCollapsed:hover {
-  background: #fafafa;
+  background: var(--color-md-surface-subtle);
 }
 
 .middleRail {
   width: 1px;
   height: 12px;
   margin-left: 38px;
-  background: #d4d4d4;
+  background: var(--color-md-border-strong);
 }
 
 .middleCount {
   min-width: 22px;
   height: 22px;
   margin-left: 27px;
-  border: 1px solid #d4d4d4;
+  border: 1px solid var(--color-md-border-strong);
   border-radius: 9999px;
-  background: #fff;
-  color: #525252;
+  background: var(--color-md-surface-elevated);
+  color: var(--color-md-text-body);
   font-size: 12px;
   line-height: 20px;
   text-align: center;

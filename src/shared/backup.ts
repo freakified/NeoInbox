@@ -32,6 +32,7 @@ export const BACKUP_LOCAL_KEYS = [
   "neoinbox.defaultAccount",
   "neoinbox.unifiedInbox",
   "neoinbox.undoSendSeconds",
+  "neoinbox.theme",
 ] as const;
 
 /** The part of a backup the background writes: IndexedDB and storage.local. */

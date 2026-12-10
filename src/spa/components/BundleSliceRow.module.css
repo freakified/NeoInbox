@@ -7,7 +7,7 @@
 }
 
 .sliceOpen {
-  background: #e5e5e5;
+  background: var(--color-md-surface-well);
   width: var(--bundle-open-width);
   margin: 24px calc((100% - var(--bundle-open-width)) / 2);
   overflow: visible;
@@ -57,7 +57,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 24px 12px 18px;
-  background: #e5e5e5;
+  background: var(--color-md-surface-well);
 }
 
 .bundleHeading {
@@ -100,7 +100,7 @@
 
 .actionBtn:hover {
   color: var(--color-md-on-surface);
-  background: #f5f5f5;
+  background: var(--color-md-hover);
 }
 
 .actionIcon {
@@ -113,7 +113,7 @@
 }
 
 .expandInner {
-  background: #e5e5e5;
+  background: var(--color-md-surface-well);
   padding-bottom: 20px;
 }
 
@@ -138,7 +138,7 @@
 .expandedThread {
   width: calc(var(--bundle-open-width) + 32px);
   margin: 32px calc((100% - (var(--bundle-open-width) + 32px)) / 2);
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-3);
   overflow: clip;
 }

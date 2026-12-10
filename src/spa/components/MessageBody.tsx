@@ -24,6 +24,7 @@ import {
   subscribeTrustedImageSenders,
   trustImageSender,
 } from "../lib/remoteImagePrefs";
+import { useResolvedTheme } from "../lib/themePrefs";
 import s from "./MessageBody.module.css";
 
 export const MessageBody = ({
@@ -48,6 +49,7 @@ export const MessageBody = ({
   const [translationError, setTranslationError] = useState("");
   const [translationNeedsSetup, setTranslationNeedsSetup] = useState(false);
   const openBundleSettings = useMailStore((st) => st.openBundleSettings);
+  const dark = useResolvedTheme() === "dark";
   const [translatedText, setTranslatedText] = useState<string | null>(null);
   const [translatedSubject, setTranslatedSubject] = useState("");
   const [translatedBodyType, setTranslatedBodyType] = useState<"text" | "html">("text");
@@ -134,21 +136,21 @@ export const MessageBody = ({
     (remoteImagePolicy === "senders" && (showImagesForMessage || senderAlwaysAllowed));
 
   const srcdoc = useMemo(
-    () => (rawHtml !== null ? buildSrcdoc(rawHtml, showImages) : ""),
-    [rawHtml, showImages],
+    () => (rawHtml !== null ? buildSrcdoc(rawHtml, showImages, dark) : ""),
+    [dark, rawHtml, showImages],
   );
   const translatedSrcdoc = useMemo(
     () => {
       if (translatedText === null) return "";
       return translatedBodyType === "html"
-        ? buildSrcdoc(translatedText, showImages)
-        : buildTextSrcdoc(translatedText);
+        ? buildSrcdoc(translatedText, showImages, dark)
+        : buildTextSrcdoc(translatedText, dark);
     },
-    [showImages, translatedBodyType, translatedText],
+    [dark, showImages, translatedBodyType, translatedText],
   );
   const placeholderSrcdoc = useMemo(
-    () => (placeholder ? buildComposedSrcdoc(placeholder.text, placeholder.html) : ""),
-    [placeholder],
+    () => (placeholder ? buildComposedSrcdoc(placeholder.text, placeholder.html, dark) : ""),
+    [dark, placeholder],
   );
   const activeSrcdoc =
     rawHtml === null ? placeholderSrcdoc : showTranslation && translatedSrcdoc ? translatedSrcdoc : srcdoc;

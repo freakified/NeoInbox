@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { liveTbId } from "../../shared/liveMessage";
 import { log } from "../../shared/log";
 import type { AttachmentSummary, RawMessage } from "../../shared/types";
+import { useResolvedTheme } from "../lib/themePrefs";
 import { Icon } from "./Icon";
 import s from "./MessageAttachments.module.css";
 
@@ -64,23 +65,23 @@ const iconForType = (contentType: string): string => {
   return "insert_drive_file";
 };
 
-const colorForType = (contentType: string): string => {
+const colorForType = (contentType: string, dark: boolean): string => {
   const ct = contentType.toLowerCase();
-  if (ct === "text/x-moz-deleted") return "#a3a3a3";
-  if (ct === "application/pdf") return "#d93025";
-  if (ct.startsWith("image/")) return "#1e8e3e";
-  if (ct.startsWith("video/")) return "#9334e6";
-  if (ct.startsWith("audio/")) return "#f29900";
+  if (ct === "text/x-moz-deleted") return dark ? "#9e9e9e" : "#a3a3a3";
+  if (ct === "application/pdf") return dark ? "#ef9a9a" : "#d93025";
+  if (ct.startsWith("image/")) return dark ? "#81c784" : "#1e8e3e";
+  if (ct.startsWith("video/")) return dark ? "#d5a1df" : "#9334e6";
+  if (ct.startsWith("audio/")) return dark ? "#ffd54f" : "#f29900";
   if (
     ct.includes("spreadsheet") ||
     ct.includes("excel") ||
     ct === "text/csv"
   ) {
-    return "#0d652d";
+    return dark ? "#81c784" : "#0d652d";
   }
-  if (ct.includes("word") || ct.includes("document")) return "#1a73e8";
-  if (ct.includes("presentation")) return "#e8710a";
-  return "#5f6368";
+  if (ct.includes("word") || ct.includes("document")) return dark ? "#8ab4f8" : "#1a73e8";
+  if (ct.includes("presentation")) return dark ? "#ffb74d" : "#e8710a";
+  return dark ? "#bdbdbd" : "#5f6368";
 };
 
 const attachmentKey = (ref: AttachmentRef): string =>
@@ -98,6 +99,7 @@ export const MessageAttachments = ({
   compact?: boolean;
   limit?: number;
 }) => {
+  const dark = useResolvedTheme() === "dark";
   const [busy, setBusy] = useState<string | null>(null);
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
   const [objectUrls, setObjectUrls] = useState<Record<string, string>>({});
@@ -312,13 +314,13 @@ export const MessageAttachments = ({
               <Icon
                 name="image"
                 className={s.imagePlaceholderIcon}
-                style={{ color: colorForType(a.contentType) }}
+                style={{ color: colorForType(a.contentType, dark) }}
               />
             ) : (
               <Icon
                 name={iconForType(a.contentType)}
                 className={clsx(s.icon, compact && s.iconCompact)}
-                style={{ color: colorForType(a.contentType) }}
+                style={{ color: colorForType(a.contentType, dark) }}
               />
             )}
             {!image && (

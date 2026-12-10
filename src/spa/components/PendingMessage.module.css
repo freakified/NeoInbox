@@ -5,7 +5,7 @@
   flex-shrink: 0;
   margin-left: auto;
   font-size: 12px;
-  color: #a3a3a3;
+  color: var(--color-md-text-muted);
 }
 
 .spinner {

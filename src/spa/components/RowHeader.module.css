@@ -1,7 +1,7 @@
 .row {
   --content-offset: 9px;
   /* Read by the hover action strip so it can paint over the row's text. */
-  --row-bg: #fff;
+  --row-bg: var(--color-md-surface);
   position: relative;
   padding: 8px 12px;
   display: flex;
@@ -12,14 +12,14 @@
 }
 
 .row:hover {
-  --row-bg: #fafafa;
-  background: #fafafa;
+  --row-bg: var(--color-md-row-hover);
+  background: var(--color-md-row-hover);
 }
 
 .selected,
 .selected:hover {
-  --row-bg: #e8f0fe;
-  background: #e8f0fe;
+  --row-bg: var(--color-md-accent-tint);
+  background: var(--color-md-accent-tint);
 }
 
 /* The row's button, for keyboard and screen reader: it covers the row but
@@ -39,8 +39,8 @@
 }
 
 .row:has(> .toggle:focus-visible) {
-  --row-bg: #f1f5fd;
-  background: #f1f5fd;
+  --row-bg: var(--color-md-accent-tint-hover);
+  background: var(--color-md-accent-tint-hover);
   box-shadow: inset 3px 0 0 var(--color-md-primary);
 }
 

@@ -89,7 +89,7 @@
   background: transparent;
   font: inherit;
   font-size: 14px;
-  color: #525252;
+  color: var(--color-md-text-body);
   text-align: left;
   cursor: pointer;
 }
@@ -101,7 +101,7 @@
 .summaryFrom {
   flex-shrink: 0;
   font-weight: 600;
-  color: #171717;
+  color: var(--color-md-text-strong);
 }
 
 .summaryLabel {
@@ -180,7 +180,7 @@
   max-width: 100%;
   padding: 2px 4px 2px 10px;
   border-radius: 12px;
-  background: #e8eaed;
+  background: var(--color-chip-bg);
   font-size: 13px;
   color: var(--color-md-on-surface);
   overflow: hidden;
@@ -199,7 +199,7 @@
 }
 
 .chipRemove:hover {
-  background: rgb(0 0 0 / 0.08);
+  background: var(--color-chip-hover);
 }
 
 .chipRemoveIcon {
@@ -285,8 +285,8 @@
   padding: 8px 20px;
   border: none;
   border-radius: 4px;
-  background: var(--color-md-primary);
-  color: #fff;
+  background: var(--color-md-primary-btn-bg);
+  color: var(--color-md-primary-btn-text);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -298,7 +298,7 @@
 }
 
 .sendBtn:hover:not(:disabled) {
-  background: var(--color-md-primary-dark);
+  background: var(--color-md-primary-btn-hover);
 }
 
 .sendBtn:disabled {
@@ -373,7 +373,7 @@
   padding: 4px 4px 4px 8px;
   border: 1px solid var(--color-md-divider);
   border-radius: 4px;
-  background: #f5f5f5;
+  background: var(--color-md-surface-muted);
   font-size: 13px;
 }
 
@@ -401,7 +401,7 @@
   height: 72px;
   overflow: hidden;
   border-radius: 2px;
-  background: #eeeeee;
+  background: var(--color-attach-bg);
   box-shadow: var(--shadow-material-card);
 }
 

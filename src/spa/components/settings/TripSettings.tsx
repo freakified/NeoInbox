@@ -1,5 +1,7 @@
 import { clsx } from "clsx";
 import { useMailStore } from "../../../store/mailStore";
+import { bundleForegroundColor } from "../../lib/bundleColors";
+import { useResolvedTheme } from "../../lib/themePrefs";
 import { Icon } from "../Icon";
 import { TRIP_COLOR } from "../TripSliceRow";
 import s from "../BundleManagerModal.module.css";
@@ -53,18 +55,25 @@ export const TripsToggle = ({ onChange }: { onChange: (enabled: boolean) => void
 };
 
 /** Trips have no rules to edit; this pane says how they're found. */
-export const TripSettings = ({ onToggle }: { onToggle: (enabled: boolean) => void }) => (
-  <div className={s.editor}>
-    <div className={s.editorHeader}>
-      <Icon name="travel" className={s.editorIcon} style={{ color: TRIP_COLOR }} />
-      <div>
-        <h3 className={s.editorTitle}>Trips</h3>
-        <p className={s.editorDesc}>
-          Trips are found and grouped automatically based on flight, hotel, and other booking
-          emails.
-        </p>
+export const TripSettings = ({ onToggle }: { onToggle: (enabled: boolean) => void }) => {
+  const theme = useResolvedTheme();
+  return (
+    <div className={s.editor}>
+      <div className={s.editorHeader}>
+        <Icon
+          name="travel"
+          className={s.editorIcon}
+          style={{ color: bundleForegroundColor(TRIP_COLOR, theme) }}
+        />
+        <div>
+          <h3 className={s.editorTitle}>Trips</h3>
+          <p className={s.editorDesc}>
+            Trips are found and grouped automatically based on flight, hotel, and other booking
+            emails.
+          </p>
+        </div>
       </div>
+      <TripsToggle onChange={onToggle} />
     </div>
-    <TripsToggle onChange={onToggle} />
-  </div>
-);
+  );
+};

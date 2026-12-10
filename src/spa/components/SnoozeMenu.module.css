@@ -12,7 +12,7 @@
 }
 
 .trigger:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-md-hover-subtle);
 }
 
 .triggerIcon {
@@ -23,7 +23,7 @@
 .dropdown {
   position: fixed;
   z-index: 1300;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-2);
   border-radius: 2px;
   border: none;
@@ -56,11 +56,11 @@
 }
 
 .option:hover {
-  background: #fafafa;
+  background: var(--color-md-hover);
 }
 
 .optionIcon {
-  color: #757575;
+  color: var(--color-md-secondary-text);
   font-size: 19px;
 }
 
@@ -109,12 +109,12 @@
   border: none;
   border-radius: 9999px;
   background: none;
-  color: #757575;
+  color: var(--color-md-secondary-text);
   cursor: pointer;
 }
 
 .backBtn:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-md-hover-subtle);
 }
 
 .pickerBody {
@@ -160,7 +160,7 @@
 }
 
 .selectArrow {
-  color: #757575;
+  color: var(--color-md-secondary-text);
   font-size: 22px;
 }
 
@@ -187,12 +187,12 @@
   border: none;
   border-radius: 9999px;
   background: none;
-  color: #757575;
+  color: var(--color-md-secondary-text);
   cursor: pointer;
 }
 
 .calendarNav:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-md-hover-subtle);
 }
 
 .calendarNav:disabled {
@@ -228,11 +228,11 @@
 }
 
 .day:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-md-hover-subtle);
 }
 
 .day:disabled {
-  color: rgba(0, 0, 0, 0.26);
+  color: var(--color-md-text-disabled);
   cursor: default;
 }
 
@@ -243,8 +243,8 @@
 
 .daySelected,
 .daySelected:hover:not(:disabled) {
-  background: var(--color-md-primary);
-  color: #fff;
+  background: var(--color-md-primary-btn-bg);
+  color: var(--color-md-primary-btn-text);
   font-weight: 500;
 }
 
@@ -259,7 +259,7 @@
   right: 0;
   top: 0;
   padding: 8px 0;
-  background: #fff;
+  background: var(--color-md-surface-elevated);
   box-shadow: var(--shadow-elevation-2);
   border-radius: 2px;
 }
@@ -280,11 +280,11 @@
 }
 
 .timeOption:hover:not(:disabled) {
-  background: #eeeeee;
+  background: var(--color-md-hover);
 }
 
 .timeOption:disabled {
-  color: rgba(0, 0, 0, 0.26);
+  color: var(--color-md-text-disabled);
   cursor: default;
 }
 
@@ -317,7 +317,7 @@
 
 .error {
   margin: 8px 0 0;
-  color: #b3261e;
+  color: var(--color-danger-dark);
   font-size: 13px;
   line-height: 1.35;
 }
@@ -345,5 +345,5 @@
 }
 
 .saveBtn:hover {
-  background: rgba(66, 133, 244, 0.12);
+  background: var(--color-md-accent-tint-medium);
 }
