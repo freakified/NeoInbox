@@ -1,19 +1,18 @@
 import { useMemo, useRef } from "react";
 import type { PendingReply } from "../../store/mailStore";
 import { avatarColor, senderInitial, senderName } from "../lib/avatar";
+import { formatDate, formatFullDate } from "../lib/dateBucket";
 import { buildComposedSrcdoc } from "../lib/srcdoc";
 import { useResolvedTheme } from "../lib/themePrefs";
 import { useIframeAutoHeight } from "../lib/useIframeAutoHeight";
-import { Icon } from "./Icon";
-import { AddressList, displayAddressList } from "./InlineMessage";
+import { AddressList, displayAddressList, displayAddressName } from "./InlineMessage";
 import { ContactPhoto } from "./ContactPhoto";
 import ms from "./InlineMessage.module.css";
 import bs from "./MessageBody.module.css";
-import s from "./PendingMessage.module.css";
 
 /**
- * A reply on its way out, drawn like the open message it's about to become,
- * so the thread doesn't jump when Thunderbird's Sent copy takes its place.
+ * A reply on its way out, drawn identically to the open sent message it's about
+ * to become, so there's no visual jump when Thunderbird's Sent copy takes its place.
  */
 export const PendingMessage = ({ reply }: { reply: PendingReply }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -24,36 +23,29 @@ export const PendingMessage = ({ reply }: { reply: PendingReply }) => {
   );
   const { height, onLoad } = useIframeAutoHeight(iframeRef, srcdoc);
   const name = senderName(reply.author);
+  const sender = displayAddressName(reply.author) ?? { name: name || "(unknown)", email: "" };
 
   return (
-    <div className={ms.message} aria-busy="true">
+    <article className={ms.message} aria-busy={reply.status === "sending" || undefined}>
       <div className={`${ms.header} ${ms.headerLocked}`} onClick={(e) => e.stopPropagation()}>
-        <div className={ms.avatar} style={{ backgroundColor: avatarColor(name) }}>
+        <div className={ms.avatar} style={{ backgroundColor: avatarColor(name) }} aria-hidden="true">
           <ContactPhoto address={reply.author} self>{senderInitial(reply.author)}</ContactPhoto>
         </div>
         <div className={ms.meta}>
           <div className={ms.metaLine}>
             <span className={ms.openHeaderAddresses}>
-              <span className={ms.senderOpen}>{name}</span>
+              <span className={ms.senderOpen} title={sender.email || undefined}>
+                {sender.name}
+              </span>
               <AddressList label="to" recipients={displayAddressList(reply.to)} />
               <AddressList label="cc" recipients={displayAddressList(reply.cc)} />
             </span>
-            <span className={s.status}>
-              {reply.status === "sending" ? (
-                <>
-                  <span className={s.spinner} aria-hidden="true" />
-                  Sending…
-                </>
-              ) : (
-                <>
-                  <Icon name="check" className={s.check} />
-                  Sent
-                </>
-              )}
+            <span className={ms.date} title={formatFullDate(reply.date)}>
+              {formatDate(reply.date)}
             </span>
           </div>
           <div className={ms.bodyInner}>
-            <div className={`${bs.body} ${s.body}`}>
+            <div className={bs.body}>
               <iframe
                 ref={iframeRef}
                 className={bs.frame}
@@ -67,6 +59,6 @@ export const PendingMessage = ({ reply }: { reply: PendingReply }) => {
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 };

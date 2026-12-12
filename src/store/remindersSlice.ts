@@ -15,12 +15,19 @@ const reminderAccount = async (accountFilter: string | null): Promise<string | u
   accountFilter ?? effectiveDefaultAccount(await listAccounts(), getDefaultAccount(), false) ?? undefined;
 
 let reminderWakeTimer: ReturnType<typeof setInterval> | null = null;
+let reminderVisibilityWired = false;
 
-/** Resurface due reminders now, then every 30s while the tab is open. */
+/** Resurface due reminders now, on tab visibility, and every 30s while open. */
 export const startReminderWakeTimer = (get: StoreGet): void => {
   get().wakeDueReminders();
   if (reminderWakeTimer === null) {
     reminderWakeTimer = setInterval(() => get().wakeDueReminders(), 30_000);
+  }
+  if (!reminderVisibilityWired && typeof document !== "undefined") {
+    reminderVisibilityWired = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") get().wakeDueReminders();
+    });
   }
 };
 
@@ -129,7 +136,7 @@ export const remindersSlice = (
     const now = Date.now();
     const map = get().remindersById;
     const due = Object.values(map).filter(
-      (r) => typeof r.snoozeWakeAt === "number" && r.snoozeWakeAt <= now,
+      (r) => r.status === "active" && typeof r.snoozeWakeAt === "number" && r.snoozeWakeAt <= now,
     );
     if (!due.length) return;
     const next = { ...map };

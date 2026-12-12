@@ -100,10 +100,10 @@ export const htmlToPlainText = (html: string): string => {
   return out.replace(/\n+$/, "");
 };
 
-/** True when the editor shows nothing worth keeping (text or a list). */
+/** True when the editor shows nothing worth keeping (text, a list, or a quote). */
 export const isRichTextBlank = (html: string): boolean => {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
-  return !doc.body.textContent?.trim() && !doc.body.querySelector("li");
+  return !doc.body.textContent?.trim() && !doc.body.querySelector("li, blockquote");
 };
 
 export const escapeHtml = (text: string): string =>

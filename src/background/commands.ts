@@ -21,7 +21,7 @@ import {
 import { type ArchivedCopy, findByHeaderMessageIdInFolder } from "./archiveFolders";
 import { applyClassification, carryClassification } from "../classifier/version";
 import { headerToRawMessage } from "./messageMap";
-import { snoozeMessage, wakeSnoozedMessage } from "./snooze";
+import { reconcileSnoozeAlarms, snoozeMessage, wakeSnoozedMessage } from "./snooze";
 import { getLastInboxWindow, runBackfill } from "./backfill";
 import { hydrateDetails } from "./detailsFill";
 import { getLastProgress, serialized } from "./scanQueue";
@@ -173,6 +173,9 @@ export const handleCommand = async (msg: ClientMsg): Promise<void> => {
   switch (msg.type) {
     case "hello": {
       await pushMyEmails();
+      // Catch up any snoozes that came due while asleep or offline as soon as
+      // the user opens NeoInbox, without waiting for the next sweep tick.
+      void reconcileSnoozeAlarms().catch((e) => log.warn("snooze", "reconcile on hello failed", e));
       // Always answer, so the SPA can tell "nothing is scanning" from "not
       // told yet" and doesn't show inbox zero over a cache still filling.
       broadcast(

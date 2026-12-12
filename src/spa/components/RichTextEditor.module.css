@@ -18,6 +18,13 @@
   padding-left: 24px;
 }
 
+.editor blockquote {
+  margin: 4px 0 4px 4px;
+  padding-left: 10px;
+  border-left: 3px solid var(--color-md-border-strong);
+  color: var(--color-md-text-body);
+}
+
 .editor a {
   color: var(--color-md-primary-dark);
 }

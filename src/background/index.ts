@@ -1,4 +1,4 @@
-import { handleSnoozeAlarm, snoozeAlarmName, wakeSnoozedMessage } from "./snooze";
+import { handleSnoozeAlarm, reconcileSnoozeAlarms } from "./snooze";
 import { runBackfill, runIncrementalSync, runStartupSync } from "./backfill";
 import { retryIncompleteClassifications, startClassifierVersionSweep } from "./classifierSweep";
 import { handleCommand } from "./commands";
@@ -9,7 +9,6 @@ import { installTripScan } from "./tripScan";
 import { resumeArchiveJob } from "./archiveJob";
 import { installClassifyDump } from "./classifyDebug";
 import { installSampleDump } from "./sampleDump";
-import { db } from "../store/db";
 import { invalidateFolderCache } from "../shared/folders";
 import { log } from "../shared/log";
 import {
@@ -99,30 +98,6 @@ const openOrFocusInbox = async (): Promise<void> => {
   else await openInboxTab();
 }
 
-let restoreSnoozeAlarmsPromise: Promise<void> | null = null;
-
-const restoreSnoozeAlarms = async (): Promise<void> => {
-  const now = Date.now();
-  const snoozes = await db.snoozes.toArray();
-  for (const snooze of snoozes) {
-    if (snooze.wakeAt === null) continue;
-    if (snooze.wakeAt <= now) {
-      await wakeSnoozedMessage(snooze.messageKey, "alarm");
-    } else {
-      await messenger.alarms.create(snoozeAlarmName(snooze.messageKey), {
-        when: snooze.wakeAt,
-      });
-    }
-  }
-}
-
-const ensureSnoozeAlarmsRestored = (): Promise<void> => {
-  restoreSnoozeAlarmsPromise ??= restoreSnoozeAlarms().finally(() => {
-    restoreSnoozeAlarmsPromise = null;
-  });
-  return restoreSnoozeAlarmsPromise;
-}
-
 messenger.browserAction.onClicked.addListener(() => {
   void openOrFocusInbox();
 });
@@ -143,7 +118,7 @@ messenger.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     void openOrFocusInbox().catch((e) => log.warn("background", "opening inbox failed", e));
   }
-  void ensureSnoozeAlarmsRestored().catch((e) => log.warn("snooze", "restore alarms failed", e));
+  void reconcileSnoozeAlarms().catch((e) => log.warn("snooze", "restore alarms failed", e));
   void runBackfill()
     .then(scheduleTripExtraction)
     .then(resumeArchiveJob)
@@ -154,7 +129,7 @@ messenger.runtime.onStartup.addListener(() => {
   void getOpenOnStartup()
     .then((open) => (open ? openOrFocusInbox() : undefined))
     .catch((e) => log.warn("background", "opening inbox failed", e));
-  void ensureSnoozeAlarmsRestored().catch((e) => log.warn("snooze", "restore alarms failed", e));
+  void reconcileSnoozeAlarms().catch((e) => log.warn("snooze", "restore alarms failed", e));
   void runStartupSync()
     .then(scheduleTripExtraction)
     .then(resumeArchiveJob)
@@ -175,6 +150,14 @@ messenger.alarms.create(SYNC_ALARM, { periodInMinutes: 15, delayInMinutes: 15 })
 const CLASSIFY_RETRY_ALARM = "neoinbox-classify-retry";
 messenger.alarms.create(CLASSIFY_RETRY_ALARM, { periodInMinutes: 10, delayInMinutes: 2 });
 
+/**
+ * Fallback sweep for snoozed mail. Gecko's one-shot alarms pause across OS
+ * sleep, so a snooze set before closing a laptop lid can otherwise drift by
+ * hours; this wakes overdue snoozes and re-anchors future ones every minute.
+ */
+const SNOOZE_SWEEP_ALARM = "neoinbox-snooze-sweep";
+messenger.alarms.create(SNOOZE_SWEEP_ALARM, { periodInMinutes: 1, delayInMinutes: 1 });
+
 messenger.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === SYNC_ALARM) {
     try {
@@ -193,7 +176,19 @@ messenger.alarms.onAlarm.addListener(async (alarm) => {
     }
     return;
   }
-  await handleSnoozeAlarm(alarm.name);
+  if (alarm.name === SNOOZE_SWEEP_ALARM) {
+    try {
+      await reconcileSnoozeAlarms();
+    } catch (e) {
+      log.warn("snooze", "periodic sweep failed", e);
+    }
+    return;
+  }
+  try {
+    await handleSnoozeAlarm(alarm.name);
+  } catch (e) {
+    log.warn("snooze", "alarm wake failed", { alarm: alarm.name, e: String(e) });
+  }
 });
 
 for (const event of [
@@ -219,7 +214,7 @@ if (import.meta.env.MODE === "development") installSampleDump();
 // chunks behind whatever scan onInstalled/onStartup kicked off, and no-ops
 // entirely when the stored version already matches.
 startClassifierVersionSweep();
-void ensureSnoozeAlarmsRestored().catch((e) => log.warn("snooze", "restore alarms failed", e));
+void reconcileSnoozeAlarms().catch((e) => log.warn("snooze", "restore alarms failed", e));
 
 onCommand(handleCommand);
 

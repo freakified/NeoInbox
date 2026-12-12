@@ -61,6 +61,18 @@ export const RichTextEditor = ({
         document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
       }}
       onKeyDown={(e) => {
+        if (
+          e.key === "Enter" &&
+          !e.shiftKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          isOnEmptyQuoteLine(editorRef.current)
+        ) {
+          e.preventDefault();
+          document.execCommand("outdent");
+          return;
+        }
         if (!(IS_MAC ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey) return;
         const key = e.key.toLowerCase();
         // Run these ourselves rather than trusting the engine's bindings:
@@ -100,6 +112,35 @@ const linkAt = (editor: HTMLElement | null): HTMLAnchorElement | null => {
   return a && editor?.contains(a) ? a : null;
 };
 
+const blockquoteAt = (editor: HTMLElement | null): HTMLElement | null => {
+  const range = selectionIn(editor);
+  const node = range?.startContainer;
+  const el = node instanceof Element ? node : node?.parentElement;
+  const bq = el?.closest("blockquote");
+  return bq && editor?.contains(bq) ? (bq as HTMLElement) : null;
+};
+
+/** True when a collapsed caret sits on an empty line inside a blockquote. */
+const isOnEmptyQuoteLine = (editor: HTMLElement | null): boolean => {
+  const range = selectionIn(editor);
+  if (!range || !range.collapsed) return false;
+  const bq = blockquoteAt(editor);
+  if (!bq) return false;
+  if (!bq.textContent?.trim()) return true;
+  const node = range.startContainer;
+  if (node instanceof Element && node !== bq && node.parentElement === bq) {
+    return !node.textContent?.trim();
+  }
+  if (node === bq && range.startOffset > 0) {
+    const prev = bq.childNodes[range.startOffset - 1];
+    const next = bq.childNodes[range.startOffset];
+    const prevIsBr = prev instanceof Element && prev.tagName === "BR";
+    const nextIsEndOrBr = !next || (next instanceof Element && next.tagName === "BR");
+    return prevIsBr && nextIsEndOrBr;
+  }
+  return false;
+};
+
 /** "example.com" → https://, "a@b.com" → mailto:, anything with a scheme as-is. */
 const normalizeUrl = (raw: string): string => {
   const url = raw.trim();
@@ -116,7 +157,7 @@ const COMMANDS = [
   { command: "insertOrderedList", icon: "format_list_numbered", label: "Numbered list" },
 ] as const;
 
-type Active = Partial<Record<(typeof COMMANDS)[number]["command"] | "link", boolean>>;
+type Active = Partial<Record<(typeof COMMANDS)[number]["command"] | "quote" | "link", boolean>>;
 
 /**
  * Formatting buttons for a RichTextEditor. They keep focus in the editor
@@ -140,7 +181,10 @@ export const FormatBar = ({
   useEffect(() => {
     const refresh = () => {
       if (!selectionIn(editorRef.current)) return;
-      const next: Active = { link: !!linkAt(editorRef.current) };
+      const next: Active = {
+        quote: !!blockquoteAt(editorRef.current),
+        link: !!linkAt(editorRef.current),
+      };
       for (const { command } of COMMANDS) next[command] = document.queryCommandState(command);
       setActive(next);
     };
@@ -243,6 +287,24 @@ export const FormatBar = ({
           <Icon name={icon} className={s.icon} />
         </button>
       ))}
+      <button
+        type="button"
+        className={clsx(s.btn, active.quote && s.btnActive)}
+        title="Quote"
+        aria-label="Quote"
+        aria-pressed={!!active.quote}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          if (!selectionIn(editorRef.current)) editorRef.current?.focus();
+          if (blockquoteAt(editorRef.current)) {
+            document.execCommand("outdent");
+          } else {
+            document.execCommand("formatBlock", false, "blockquote");
+          }
+        }}
+      >
+        <Icon name="format_quote" className={s.icon} />
+      </button>
       <button
         type="button"
         className={clsx(s.btn, active.link && s.btnActive)}

@@ -94,34 +94,57 @@ export const wakeSnoozedMessage = async (
   if (inFlightWakes.has(messageKey)) return;
   inFlightWakes.add(messageKey);
   try {
-    await messenger.alarms.clear(snoozeAlarmName(messageKey));
     const record = await db.snoozes.get(messageKey);
-    if (!record) return;
-
-    const restored = await findSnoozedMessage(record);
-    let restoredHeader = restored;
-
-    if (restored) {
-      if (record.originFolderId) {
-        try {
-          const moved = await messenger.messages.move(
-            [restored.id],
-            record.originFolderId as unknown as messenger.folders.MailFolderId,
-          ) as MessageListLike | undefined;
-          restoredHeader = moved?.messages?.[0] ?? await findByHeaderMessageIdInFolder(
-            record.originFolderId,
-            record.headerMessageId,
-          ) ?? restored;
-        } catch (e) {
-          log.warn("snooze", "move-back on wake failed", e);
-        }
-      }
+    if (!record) {
+      await messenger.alarms.clear(snoozeAlarmName(messageKey));
+      return;
     }
 
+    const archived = await findSnoozedMessage(record);
+    let restoredHeader: messenger.messages.MessageHeader | undefined;
+
+    if (archived) {
+      if (record.originFolderId) {
+        // Let move errors propagate without dropping db.snoozes: an offline or
+        // mid-startup wake must stay snoozed so the sweep retries it, and a
+        // manual unsnooze needs the error to roll back its optimistic UI.
+        const moved = (await messenger.messages.move(
+          [archived.id],
+          record.originFolderId as unknown as messenger.folders.MailFolderId,
+        )) as MessageListLike | undefined;
+        // Never fall back to `archived`: on Gmail it still resolves in All Mail,
+        // and caching it as "inbox" leaves a row Done can't archive.
+        restoredHeader =
+          moved?.messages?.[0] ??
+          (await findByHeaderMessageIdInFolder(
+            record.originFolderId,
+            record.headerMessageId,
+          ));
+      } else {
+        restoredHeader = archived;
+      }
+    } else if (record.originFolderId && record.headerMessageId) {
+      // Already moved back to the inbox (e.g. from another client or a
+      // previous move that settled asynchronously).
+      restoredHeader = await findByHeaderMessageIdInFolder(
+        record.originFolderId,
+        record.headerMessageId,
+      );
+    }
+
+    await messenger.alarms.clear(snoozeAlarmName(messageKey));
     await db.snoozes.delete(messageKey);
     invalidateSnoozeIndex();
 
     if (!restoredHeader) {
+      if (archived) {
+        // The move succeeded on the server, but IMAP hasn't surfaced the inbox
+        // copy yet. Record the wake position so onMoved/sync lands it on top.
+        if (reason === "alarm" && record.wakeAt !== null) {
+          await setResurfaced(record.headerMessageId || messageKey, record.wakeAt, true);
+        }
+        return;
+      }
       await db.messages.delete(messageKey);
       broadcast({ type: "delta", removedKeys: [messageKey] });
       return;
@@ -153,6 +176,45 @@ export const handleSnoozeAlarm = async (alarmName: string): Promise<void> => {
   if (!alarmName.startsWith(ALARM_PREFIX)) return;
   await wakeSnoozedMessage(alarmName.slice(ALARM_PREFIX.length), "alarm");
 }
+
+let reconcilePromise: Promise<void> | null = null;
+
+/**
+ * Wakes any overdue snoozes and refreshes alarms for future ones.
+ *
+ * Called on startup, on a 1-minute sweep, and whenever the UI connects:
+ * Thunderbird alarms are in-memory (lost on restart) and their underlying
+ * nsITimer pauses across OS sleep, so refreshing `{ when }` re-anchors future
+ * alarms to wall-clock time while overdue ones wake immediately. Each snooze
+ * is isolated in its own try/catch so one transient failure never blocks the
+ * rest.
+ */
+export const reconcileSnoozeAlarms = (): Promise<void> => {
+  reconcilePromise ??= (async () => {
+    const now = Date.now();
+    const snoozes = await db.snoozes.toArray();
+    for (const snooze of snoozes) {
+      if (snooze.wakeAt === null) continue;
+      try {
+        if (snooze.wakeAt <= now) {
+          await wakeSnoozedMessage(snooze.messageKey, "alarm");
+        } else {
+          await messenger.alarms.create(snoozeAlarmName(snooze.messageKey), {
+            when: snooze.wakeAt,
+          });
+        }
+      } catch (e) {
+        log.warn("snooze", "reconcile snooze failed", {
+          messageKey: snooze.messageKey,
+          e: String(e),
+        });
+      }
+    }
+  })().finally(() => {
+    reconcilePromise = null;
+  });
+  return reconcilePromise;
+};
 
 const normalizeMid = (id: string | undefined): string =>
   (id ?? "").replace(/[<>]/g, "").trim().toLowerCase();

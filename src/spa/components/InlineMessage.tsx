@@ -12,7 +12,7 @@ import { ExpandableRegion } from "./Motion";
 import { ContactPhoto } from "./ContactPhoto";
 import s from "./InlineMessage.module.css";
 
-const displayAddressName = (raw: string): { name: string; email: string } | null => {
+export const displayAddressName = (raw: string): { name: string; email: string } | null => {
   const parsed = parseSender(raw);
   if (!parsed.email) return null;
   const email = parsed.email;

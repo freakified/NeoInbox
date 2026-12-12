@@ -16,6 +16,12 @@ describe("sanitizeComposerHtml", () => {
     );
     expect(sanitizeComposerHtml('<a href="javascript:alert(1)">a</a>')).toBe("a");
   });
+
+  it("keeps bare blockquotes and strips attributes from them", () => {
+    expect(sanitizeComposerHtml('<blockquote style="margin:0">quoted</blockquote>')).toBe(
+      "<blockquote>quoted</blockquote>",
+    );
+  });
 });
 
 describe("htmlToPlainText", () => {
@@ -38,8 +44,9 @@ describe("htmlToPlainText", () => {
 });
 
 describe("isRichTextBlank", () => {
-  it("treats leftover breaks as blank but an empty list as content", () => {
+  it("treats leftover breaks as blank but an empty list or quote as content", () => {
     expect(isRichTextBlank("<div><br></div>")).toBe(true);
     expect(isRichTextBlank("<ul><li><br></li></ul>")).toBe(false);
+    expect(isRichTextBlank("<blockquote><br></blockquote>")).toBe(false);
   });
 });
