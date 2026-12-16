@@ -304,6 +304,34 @@ const requireModel = (config: TranslationConfig): string => {
   return config.model;
 };
 
+const isLoopbackHost = (hostname: string): boolean =>
+  hostname === "localhost" ||
+  hostname.endsWith(".localhost") ||
+  /^127(?:\.\d{1,3}){3}$/.test(hostname) ||
+  hostname === "[::1]";
+
+const translationUrlError = (raw: string): string | null => {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return "Enter a valid translation endpoint URL.";
+  }
+  if (url.protocol === "https:") return null;
+  if (url.protocol === "http:") {
+    return isLoopbackHost(url.hostname)
+      ? null
+      : "Remote translation endpoints must use https:// (http:// is only allowed for localhost).";
+  }
+  return "Translation endpoints must use https:// (or http:// for localhost).";
+};
+
+const assertAllowedTranslationUrl = (raw: string): URL => {
+  const error = translationUrlError(raw);
+  if (error) throw new TranslationSetupError(error);
+  return new URL(raw);
+};
+
 /**
  * Checks the settings a provider can't run without, before any permission
  * prompt or request. Never-saved settings get a general "set it up" message.
@@ -316,12 +344,15 @@ export const assertTranslationConfigured = (config: TranslationConfig): void => 
   if (meta.apiKey === "required") requireApiKey(config);
   if (meta.endpoint === "required") requireEndpoint(config);
   if (meta.model) requireModel(config);
+  const url = translationUrl(config);
+  if (url) assertAllowedTranslationUrl(url);
 };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Retries rate limits and brief outages, honouring Retry-After when given. */
 const fetchJson = async (url: string, init: RequestInit): Promise<unknown> => {
+  assertAllowedTranslationUrl(url);
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(url, init);
     if (res.ok) return res.json();
@@ -721,18 +752,22 @@ const translationUrl = (config: TranslationConfig): string => {
   return config.endpoint;
 };
 
+/** Validation error for a configured endpoint URL, or null when empty or allowed. */
+export const translationEndpointError = (config: TranslationConfig): string | null => {
+  const raw = translationUrl(config);
+  return raw ? translationUrlError(raw) : null;
+};
+
 /**
  * The host a config needs, as a match pattern. Match patterns carry no port,
- * so `http://localhost/*` covers a local model on any port.
+ * so `http://localhost/*` covers a local model on any port. Non-local hosts
+ * must use HTTPS.
  */
 export const translationOrigin = (config: TranslationConfig): string | null => {
-  try {
-    const url = new URL(translationUrl(config));
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    return `${url.protocol}//${url.hostname}/*`;
-  } catch {
-    return null;
-  }
+  const raw = translationUrl(config);
+  if (!raw || translationUrlError(raw)) return null;
+  const url = new URL(raw);
+  return `${url.protocol}//${url.hostname}/*`;
 };
 
 /**

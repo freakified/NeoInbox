@@ -7,6 +7,7 @@ import {
   setTranslationConfig,
   TARGET_LANGUAGES,
   TRANSLATION_PROVIDERS,
+  translationEndpointError,
   translationOrigin,
   uiTargetLanguage,
   type TranslationConfig,
@@ -30,6 +31,7 @@ const sameTranslationConfig = (a: TranslationConfig, b: TranslationConfig): bool
  * only a click can raise the permission prompt.
  */
 const HostAccess = ({ config }: { config: TranslationConfig }) => {
+  const endpointError = translationEndpointError(config);
   const origin = translationOrigin(config);
   const [granted, setGranted] = useState<boolean | null>(null);
   const [asking, setAsking] = useState(false);
@@ -53,6 +55,14 @@ const HostAccess = ({ config }: { config: TranslationConfig }) => {
     };
   }, [origin]);
 
+  if (endpointError) {
+    return (
+      <div className={clsx(s.status, s.statusWarn)}>
+        <Icon name="warning" className={s.statusIcon} />
+        <span>{endpointError}</span>
+      </div>
+    );
+  }
   if (!origin || granted === null) return null;
   const host = new URL(origin.replace("/*", "/")).hostname;
   if (granted) {

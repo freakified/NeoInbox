@@ -7,6 +7,7 @@ import {
   TARGET_LANGUAGES,
   translateHtml,
   translatePlainText,
+  translationEndpointError,
   translationOrigin,
   TranslationSetupError,
   uiTargetLanguage,
@@ -126,6 +127,58 @@ describe("translationOrigin", () => {
   it("has no default host for an OpenAI-compatible endpoint", () => {
     expect(translationOrigin(config({ provider: "openaiCompatible" }))).toBeNull();
   });
+
+  it("allows http only for loopback hosts and requires https for remote hosts", () => {
+    expect(
+      translationOrigin(config({ provider: "openaiCompatible", endpoint: "http://localhost:1234/v1/chat/completions" })),
+    ).toBe("http://localhost/*");
+    expect(
+      translationOrigin(config({ provider: "openaiCompatible", endpoint: "http://llm.localhost:1234/v1" })),
+    ).toBe("http://llm.localhost/*");
+    expect(
+      translationOrigin(config({ provider: "openaiCompatible", endpoint: "http://127.0.0.1:11434/v1" })),
+    ).toBe("http://127.0.0.1/*");
+    expect(
+      translationOrigin(config({ provider: "openaiCompatible", endpoint: "http://[::1]:11434/v1" })),
+    ).toBe("http://[::1]/*");
+    expect(
+      translationOrigin(config({ provider: "libretranslate", endpoint: "https://lt.example.org/translate" })),
+    ).toBe("https://lt.example.org/*");
+
+    expect(
+      translationOrigin(config({ provider: "libretranslate", endpoint: "http://host/translate" })),
+    ).toBeNull();
+    expect(
+      translationOrigin(config({ provider: "openaiCompatible", endpoint: "http://192.168.1.10:1234/v1" })),
+    ).toBeNull();
+    expect(
+      translationOrigin(config({ provider: "deepl", apiKey: "abc", endpoint: "http://deepl.example.com/v2/translate" })),
+    ).toBeNull();
+    expect(
+      translationOrigin(config({ provider: "custom", endpoint: "ftp://example.com/translate" })),
+    ).toBeNull();
+  });
+});
+
+describe("translationEndpointError", () => {
+  it("reports remote http and unsupported protocols, and allows https or loopback http", () => {
+    expect(translationEndpointError(config({ provider: "custom", endpoint: "" }))).toBeNull();
+    expect(
+      translationEndpointError(config({ provider: "custom", endpoint: "https://example.com/translate" })),
+    ).toBeNull();
+    expect(
+      translationEndpointError(config({ provider: "openaiCompatible", endpoint: "http://localhost:1234/v1" })),
+    ).toBeNull();
+    expect(
+      translationEndpointError(config({ provider: "custom", endpoint: "http://host/translate" })),
+    ).toMatch(/https:\/\//);
+    expect(
+      translationEndpointError(config({ provider: "custom", endpoint: "ws://localhost:1234/translate" })),
+    ).toMatch(/https:\/\//);
+    expect(
+      translationEndpointError(config({ provider: "custom", endpoint: "not a url" })),
+    ).toMatch(/valid/);
+  });
 });
 
 describe("assertTranslationConfigured", () => {
@@ -157,6 +210,26 @@ describe("assertTranslationConfigured", () => {
     const deepl = config({ provider: "deepl", apiKey: "abc:fx" });
     setTranslationConfig(deepl);
     expect(() => assertTranslationConfigured(deepl)).not.toThrow();
+  });
+
+  it("rejects remote http endpoints before making a request", async () => {
+    stubStorage();
+    const insecure = config({ provider: "libretranslate", endpoint: "http://host/translate" });
+    setTranslationConfig(insecure);
+    expect(() => assertTranslationConfigured(insecure)).toThrow(TranslationSetupError);
+
+    const deeplOverride = config({
+      provider: "deepl",
+      apiKey: "abc",
+      endpoint: "http://deepl.example.com/v2/translate",
+    });
+    setTranslationConfig(deeplOverride);
+    expect(() => assertTranslationConfigured(deeplOverride)).toThrow(TranslationSetupError);
+
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    await expect(translatePlainText("hello", insecure, english)).rejects.toThrow(TranslationSetupError);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("ships with translation off until it's turned on", () => {
