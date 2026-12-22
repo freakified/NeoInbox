@@ -116,6 +116,76 @@ describe("inbox view", () => {
     // Two accounts, two threads — not one merged thread.
     expect(s.threadCount).toBe(2);
   });
+
+  it("keeps an archived original message as the root when a new reply resurfaces the thread", () => {
+    const original = msg({
+      headerMessageId: "<orig@example.com>",
+      author: "Alice <alice@example.com>",
+      recipients: ["me@example.com", "bob@example.com"],
+      subject: "Dinner plans",
+      origin: "done",
+      date: NOW - 30 * MINUTE,
+    });
+    const myReply = msg({
+      headerMessageId: "<mine@example.com>",
+      inReplyTo: ["<orig@example.com>"],
+      references: ["<orig@example.com>"],
+      author: "Me <me@example.com>",
+      recipients: ["alice@example.com", "bob@example.com"],
+      subject: "Re: Dinner plans",
+      origin: "sent",
+      date: NOW - 20 * MINUTE,
+    });
+    const bobReply = msg({
+      headerMessageId: "<bob@example.com>",
+      inReplyTo: ["<mine@example.com>"],
+      references: ["<orig@example.com>", "<mine@example.com>"],
+      author: "Bob <bob@example.com>",
+      recipients: ["me@example.com", "alice@example.com"],
+      subject: "Re: Dinner plans",
+      origin: "inbox",
+      date: NOW - MINUTE,
+    });
+    const unrelatedDone = msg({
+      headerMessageId: "<other@example.com>",
+      subject: "Already finished",
+      origin: "done",
+      date: NOW - 10 * MINUTE,
+    });
+
+    const s = stream([original, myReply, bobReply, unrelatedDone]);
+
+    expect(s.threadCount).toBe(1);
+    const [item] = items(s);
+    expect(item?.type).toBe("thread");
+    if (item?.type === "thread") {
+      expect(item.thread.messages.map((m) => m.key)).toEqual([
+        original.key,
+        myReply.key,
+        bobReply.key,
+      ]);
+    }
+  });
+
+  it("uses the inbox reply's bundle rather than a stale category on an archived root", () => {
+    const archivedRoot = msg({
+      headerMessageId: "<root@example.com>",
+      category: "promos",
+      origin: "done",
+      date: NOW - 20 * MINUTE,
+    });
+    const freshReply = msg({
+      headerMessageId: "<reply@example.com>",
+      inReplyTo: ["<root@example.com>"],
+      category: null,
+      origin: "inbox",
+      date: NOW - MINUTE,
+    });
+
+    const s = stream([archivedRoot, freshReply]);
+
+    expect(kinds(s)).toEqual(["thread"]);
+  });
 });
 
 describe("bundle view", () => {
@@ -177,6 +247,33 @@ describe("snoozed view", () => {
 
     const dates = items(s).map((i) => i.date);
     expect(dates).toEqual([NOW + MINUTE, NOW + 10 * MINUTE]);
+  });
+
+  it("retains archived earlier messages inside a snoozed conversation", () => {
+    const original = msg({
+      headerMessageId: "<orig@example.com>",
+      origin: "done",
+      date: NOW - 20 * MINUTE,
+    });
+    const snoozedReply = msg({
+      headerMessageId: "<reply@example.com>",
+      inReplyTo: ["<orig@example.com>"],
+      origin: "inbox",
+      snoozed: true,
+      date: NOW - MINUTE,
+    });
+
+    const s = stream(
+      [original, snoozedReply],
+      { type: "snoozed" },
+      { [snoozedReply.key]: { messageKey: snoozedReply.key, wakeAt: NOW + MINUTE } as SnoozeRecord },
+    );
+
+    const [item] = items(s);
+    expect(item?.type).toBe("thread");
+    if (item?.type === "thread") {
+      expect(item.thread.messages.map((m) => m.key)).toEqual([original.key, snoozedReply.key]);
+    }
   });
 });
 

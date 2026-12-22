@@ -13,6 +13,7 @@ import {
   ARCHIVE,
   INBOX,
   JUNK,
+  SENT,
   forumMail,
   headerOnlyPromoMail,
   personalMail,
@@ -175,6 +176,71 @@ describe("archiving a thread", () => {
     expect(app.mail.folderOf(id)).toBe(INBOX);
     expect(inboxItems(app)).toHaveLength(1);
     expect(app.store().toasts.at(-1)?.message).toContain("Archives");
+  });
+
+  it("keeps the archived original as the thread root after reply, done, and a third-party reply", async () => {
+    const app = await open();
+    const base = Date.now() - 60_000;
+    const origId = await app.mail.deliver(
+      INBOX,
+      personalMail({
+        author: "Alice <alice@example.com>",
+        recipients: ["a@example.com", "Bob <bob@example.com>"],
+        subject: "Project kickoff",
+        date: new Date(base),
+      }),
+    );
+    await settle();
+    const origMid = rowFor(app, origId)!.headerMessageId;
+
+    // User replies to the thread, producing a Sent copy referencing the original.
+    const sentId = app.mail.insert(SENT, {
+      author: "Me <a@example.com>",
+      recipients: ["Alice <alice@example.com>", "Bob <bob@example.com>"],
+      subject: "Re: Project kickoff",
+      date: new Date(base + 10_000),
+      headers: {
+        "In-Reply-To": [origMid],
+        References: [origMid],
+      },
+    });
+    await app.backfill.runBackfill();
+    await settle();
+    const sentMid = rowFor(app, sentId)!.headerMessageId;
+
+    // User hits Done on the inbox message; the Sent reply stays in Sent.
+    app.store().doneThread([app.mail.keyOf(origId)]);
+    await commitPendingAction(app);
+    expect(inboxItems(app)).toHaveLength(0);
+
+    // Someone else replies to the thread and it reappears in the inbox.
+    const replyId = await app.mail.deliver(
+      INBOX,
+      personalMail({
+        author: "Bob <bob@example.com>",
+        recipients: ["a@example.com", "Alice <alice@example.com>"],
+        subject: "Re: Project kickoff",
+        date: new Date(base + 20_000),
+        headers: {
+          "In-Reply-To": [sentMid],
+          References: [`${origMid} ${sentMid}`],
+        },
+      }),
+    );
+    await settle();
+
+    const threads = looseThreads(app);
+    expect(threads).toHaveLength(1);
+    const [item] = threads;
+    expect(item?.type).toBe("thread");
+    if (item?.type === "thread") {
+      expect(item.thread.messages.map((m) => m.headerMessageId)).toEqual([
+        origMid,
+        sentMid,
+        rowFor(app, replyId)!.headerMessageId,
+      ]);
+      expect(item.thread.messages[0]?.origin).toBe("done");
+    }
   });
 });
 

@@ -1,4 +1,4 @@
-import { isHistory } from "./history";
+import { isHistory, loadReferencedHistory } from "./history";
 import type { StoreGet, StoreSet } from "./storeTypes";
 import type { MessageKey } from "../shared/messageKey";
 import type { Delta, RawMessage } from "../shared/types";
@@ -46,6 +46,7 @@ export const flushDelta = (
   let pendingChanged = false;
 
   const { historyFrom } = get();
+  const ancestorSeeds: RawMessage[] = [];
   for (const [key, row] of rows) {
     // A background sweep touching old Sent or Done mail that was never paged
     // in (details, a reclassify) must not pull it into memory one row at a
@@ -60,6 +61,13 @@ export const flushDelta = (
       map[key] = row;
       // A message that comes back unsnoozed has woken; drop any stale record.
       if (snoozesByKey[key] && !row.snoozed) delete snoozesByKey[key];
+      if (
+        historyFrom > 0 &&
+        !isHistory(row) &&
+        (row.references?.length || row.inReplyTo?.length)
+      ) {
+        ancestorSeeds.push(row);
+      }
     }
     // Any delta naming a message settles the optimistic op waiting on it.
     if (key in pending) {
@@ -73,6 +81,23 @@ export const flushDelta = (
     snoozesByKey,
     ...(pendingChanged ? { pendingOps: pending } : {}),
   });
+
+  if (ancestorSeeds.length) {
+    void loadReferencedHistory(ancestorSeeds, Object.values(map))
+      .then((ancestors) => {
+        if (!ancestors.length) return;
+        const latest = { ...get().messagesByKey };
+        const pendingOps = get().pendingOps;
+        let changed = false;
+        for (const m of ancestors) {
+          if (m.key in latest || m.key in pendingOps) continue;
+          latest[m.key] = m;
+          changed = true;
+        }
+        if (changed) set({ messagesByKey: latest });
+      })
+      .catch(() => undefined);
+  }
 };
 
 /** Queue one delta's rows for the next flush. */

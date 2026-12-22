@@ -104,4 +104,40 @@ describe("history paging", () => {
     expect(loadedKeys(app).has(old.key)).toBe(false);
     expect(loadedKeys(app).has(fresh.key)).toBe(true);
   });
+
+  it("loads an old archived ancestor referenced by an inbox reply at startup", async () => {
+    const all = doneRows(HISTORY_PAGE + 20);
+    // Mixed-case bare Message-ID (Gmail style) while references are lowercased.
+    const oldest = { ...all.at(-1)!, headerMessageId: "CAJ+OldRoot@mail.gmail.com" };
+    all[all.length - 1] = oldest;
+    const reply: RawMessage = {
+      ...row(1, "inbox", NOW),
+      references: ["caj+oldroot@mail.gmail.com"],
+      inReplyTo: ["caj+oldroot@mail.gmail.com"],
+    };
+
+    const app = await open([reply, ...all]);
+    expect(loadedKeys(app).has(oldest.key)).toBe(true);
+  });
+
+  it("pulls in an old archived ancestor when a new inbox reply arrives via delta", async () => {
+    const all = doneRows(HISTORY_PAGE + 20);
+    const oldest = all.at(-1)!;
+    const app = await open(all);
+    expect(loadedKeys(app).has(oldest.key)).toBe(false);
+
+    const reply: RawMessage = {
+      ...row(1, "inbox", NOW),
+      references: [oldest.headerMessageId.replace(/[<>]/g, "").toLowerCase()],
+    };
+    const { applyServerMsg } = await import("./serverMsg");
+    applyServerMsg(app.useMailStore.setState, app.useMailStore.getState, {
+      type: "delta",
+      added: [reply],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(loadedKeys(app).has(reply.key)).toBe(true);
+    expect(loadedKeys(app).has(oldest.key)).toBe(true);
+  });
 });

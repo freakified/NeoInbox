@@ -22,7 +22,7 @@ function displayName(addr: string): string {
   return name || addr;
 }
 
-const cleanMessageId = (id: string | undefined): string => {
+export const cleanMessageId = (id: string | undefined): string => {
   return (id ?? "").replace(/[<>]/g, "").trim().toLowerCase();
 }
 
@@ -99,7 +99,12 @@ function makeParticipantsLabel(
 }
 
 function threadCategory(msgs: RawMessage[]): RawMessage["category"] {
-  return msgs.find((m) => (m.origin === "inbox" || m.origin === "done") && m.category)?.category ?? null;
+  // Active inbox mail decides the thread's bundle: archived rows aren't
+  // reclassified on rule or version changes, so an older done root must not
+  // drag a resurfaced thread back into a stale bundle.
+  const inbox = msgs.filter((m) => m.origin === "inbox");
+  if (inbox.length) return inbox.find((m) => m.category)?.category ?? null;
+  return msgs.find((m) => m.origin === "done" && m.category)?.category ?? null;
 }
 
 const messageSortDate = (msg: RawMessage): number =>

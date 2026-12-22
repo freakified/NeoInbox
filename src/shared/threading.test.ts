@@ -194,6 +194,27 @@ describe("buildThreads", () => {
 
     expect(buildThreads(senders, ME)[0]!.participantsLabel).toBe("Ada, Bob, +2 (4)");
   });
+
+  it("prefers inbox category over an older done message's category", () => {
+    const archived = msg({
+      headerMessageId: "<a@example.com>",
+      origin: "done",
+      category: "promos",
+      date: 1_000,
+    });
+    const reply = msg({
+      headerMessageId: "<b@example.com>",
+      inReplyTo: ["<a@example.com>"],
+      origin: "inbox",
+      category: "updates",
+      date: 2_000,
+    });
+    const personalReply = msg({ ...reply, category: null });
+
+    expect(buildThreads([archived, reply], ME)[0]!.category).toBe("updates");
+    expect(buildThreads([archived, personalReply], ME)[0]!.category).toBeNull();
+    expect(buildThreads([archived], ME, new Set(["done"]))[0]!.category).toBe("promos");
+  });
 });
 
 describe("resolveThread", () => {

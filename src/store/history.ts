@@ -1,5 +1,6 @@
 import Dexie from "dexie";
 import { db } from "./db";
+import { cleanMessageId } from "../shared/threading";
 import type { MessageOrigin, RawMessage, TripMembershipRecord } from "../shared/types";
 
 /**
@@ -70,6 +71,64 @@ export const loadTripMembers = async (
   return [...rows.values()];
 };
 
+const MAX_ANCESTOR_HOPS = 5;
+
+/**
+ * Archived or sent ancestors that active inbox/draft mail replies to, even
+ * when they sit older than the loaded history page. Walks a few hops so a
+ * reply whose References header omits an earlier message still recovers the
+ * root once its immediate parent is loaded.
+ */
+export const loadReferencedHistory = async (
+  seeds: readonly RawMessage[],
+  loaded: readonly RawMessage[],
+): Promise<RawMessage[]> => {
+  const known = new Set<string>();
+  for (const m of loaded) {
+    const id = cleanMessageId(m.headerMessageId);
+    if (id) known.add(`${m.accountId}\0${id}`);
+  }
+
+  const found = new Map<string, RawMessage>();
+  let frontier = seeds;
+  for (let hop = 0; hop < MAX_ANCESTOR_HOPS && frontier.length; hop++) {
+    const missingById = new Map<string, Set<string>>();
+    for (const m of frontier) {
+      for (const ref of [...(m.references ?? []), ...(m.inReplyTo ?? [])]) {
+        const id = cleanMessageId(ref);
+        if (!id) continue;
+        const scoped = `${m.accountId}\0${id}`;
+        if (known.has(scoped)) continue;
+        known.add(scoped);
+        const accounts = missingById.get(id) ?? new Set<string>();
+        accounts.add(m.accountId);
+        missingById.set(id, accounts);
+      }
+    }
+    if (!missingById.size) break;
+
+    const variants: string[] = [];
+    for (const id of missingById.keys()) variants.push(id, `<${id}>`);
+
+    const rows = (
+      await db.messages.where("headerMessageId").anyOfIgnoreCase(variants).toArray()
+    ).filter((m) => {
+      if (!isHistory(m) || found.has(m.key)) return false;
+      const id = cleanMessageId(m.headerMessageId);
+      return !!id && !!missingById.get(id)?.has(m.accountId);
+    });
+
+    for (const row of rows) {
+      found.set(row.key, row);
+      const id = cleanMessageId(row.headerMessageId);
+      if (id) known.add(`${row.accountId}\0${id}`);
+    }
+    frontier = rows;
+  }
+
+  return [...found.values()];
+};
+
 /** Everything the SPA starts with: see the comment on HISTORY_PAGE. */
 export const loadStartupMessages = async (
   memberships: readonly TripMembershipRecord[],
@@ -79,6 +138,11 @@ export const loadStartupMessages = async (
     allOf("draft"),
     loadHistoryPage(),
   ]);
-  const members = history.historyFrom ? await loadTripMembers(memberships) : [];
-  return { rows: [...inbox, ...drafts, ...history.rows, ...members], historyFrom: history.historyFrom };
+  const base = [...inbox, ...drafts, ...history.rows];
+  if (!history.historyFrom) return { rows: base, historyFrom: 0 };
+  const [members, ancestors] = await Promise.all([
+    loadTripMembers(memberships),
+    loadReferencedHistory([...inbox, ...drafts], base),
+  ]);
+  return { rows: [...base, ...members, ...ancestors], historyFrom: history.historyFrom };
 };

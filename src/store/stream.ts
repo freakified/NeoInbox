@@ -134,10 +134,23 @@ export const deriveStream = (
     if (view.type === "reminders") return false;
     if (view.type === "search") return true;
     if (view.type === "inbox") {
-      return m.origin === "sent" || m.origin === "draft" || (m.origin === "inbox" && !m.snoozed);
+      // Done rows stay in the pool as thread context (like Sent and Draft):
+      // anchorOrigins keeps purely-archived threads out of the inbox while
+      // letting a resurfaced conversation keep its archived earlier messages.
+      return (
+        m.origin === "sent" ||
+        m.origin === "draft" ||
+        m.origin === "done" ||
+        (m.origin === "inbox" && !m.snoozed)
+      );
     }
     if (view.type === "snoozed") {
-      return m.origin === "sent" || m.origin === "draft" || (m.origin === "inbox" && m.snoozed);
+      return (
+        m.origin === "sent" ||
+        m.origin === "draft" ||
+        m.origin === "done" ||
+        (m.origin === "inbox" && m.snoozed)
+      );
     }
     if (view.type === "draft") return m.origin === "draft";
     if (view.type === "sent") return m.origin === "sent";
