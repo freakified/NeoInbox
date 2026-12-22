@@ -562,3 +562,88 @@ describe("search view", () => {
     expect(kinds(stream([], search("tea"), {}, false, { r1: r }))).toEqual([]);
   });
 });
+
+describe("per-bundle delivery behavior", () => {
+  const local = (year: number, month: number, day: number, hour = 0, min = 0): number =>
+    new Date(year, month - 1, day, hour, min, 0, 0).getTime();
+
+  it("unbundled categories appear as individual threads in the inbox, but still group in the bundle view", () => {
+    const a = msg({ category: "updates", date: NOW - MINUTE });
+    const b = msg({ category: "updates", date: NOW - 2 * MINUTE });
+    const behaviors = {
+      updates: { bundleInInbox: false, schedule: "arrive" as const, skipInbox: false },
+    };
+
+    const inbox = deriveStream(byKey([a, b]), ME, { type: "inbox" }, {}, false, {}, {}, {}, null, behaviors, NOW);
+    expect(kinds(inbox)).toEqual(["thread", "thread"]);
+    expect(inbox.threadCount).toBe(2);
+
+    const bundleView = deriveStream(byKey([a, b]), ME, { type: "bundle", category: "updates" }, {}, false, {}, {}, {}, null, behaviors, NOW);
+    expect(kinds(bundleView)).toEqual(["thread", "thread"]);
+  });
+
+  it("skip the inbox hides unpinned mail from inbox while keeping pinned mail and bundle view visible", () => {
+    const hidden = msg({ category: "promos", date: NOW - MINUTE });
+    const pinned = msg({ category: "promos", pinned: true, date: NOW - 2 * MINUTE });
+    const behaviors = {
+      promos: { bundleInInbox: false, schedule: "arrive" as const, skipInbox: true },
+    };
+
+    const onlyHidden = deriveStream(byKey([hidden]), ME, { type: "inbox" }, {}, false, {}, {}, {}, null, behaviors, NOW);
+    expect(items(onlyHidden)).toHaveLength(0);
+    expect(onlyHidden.threadCount).toBe(0);
+
+    const withPinned = deriveStream(byKey([hidden, pinned]), ME, { type: "inbox" }, {}, false, {}, {}, {}, null, behaviors, NOW);
+    expect(kinds(withPinned)).toEqual(["thread"]);
+    expect(withPinned.threadCount).toBe(1);
+
+    const bundleView = deriveStream(byKey([hidden, pinned]), ME, { type: "bundle", category: "promos" }, {}, false, {}, {}, {}, null, behaviors, NOW);
+    expect(kinds(bundleView)).toEqual(["thread", "thread"]);
+  });
+
+  it("daily scheduled bundle withholds mail arriving after 7 AM until next 7 AM and surfaces earlier mail at 7 AM", () => {
+    const wedTenAm = local(2026, 8, 5, 10, 0);
+    const wedSevenAm = local(2026, 8, 5, 7, 0);
+    const beforeRelease = msg({ category: "promos", date: local(2026, 8, 4, 15, 0) }); // Tue 3 PM
+    const afterRelease = msg({ category: "promos", date: local(2026, 8, 5, 8, 30) }); // Wed 8:30 AM
+    const behaviors = {
+      promos: { bundleInInbox: true, schedule: "daily" as const, skipInbox: false },
+    };
+
+    const inbox = deriveStream(byKey([beforeRelease, afterRelease]), ME, { type: "inbox" }, {}, false, {}, {}, {}, null, behaviors, wedTenAm);
+    const [bundle] = items(inbox);
+    expect(bundle?.type).toBe("bundle");
+    if (bundle?.type === "bundle") {
+      expect(bundle.threads).toHaveLength(1);
+      expect(bundle.threads[0]!.messages[0]!.key).toBe(beforeRelease.key);
+      // Surfaced at Today 7 AM rather than buried in Yesterday.
+      expect(bundle.date).toBe(wedSevenAm);
+    }
+
+    // Opening the bundle view from the drawer still shows held mail right away.
+    const bundleView = deriveStream(byKey([beforeRelease, afterRelease]), ME, { type: "bundle", category: "promos" }, {}, false, {}, {}, {}, null, behaviors, wedTenAm);
+    expect(kinds(bundleView)).toEqual(["thread", "thread"]);
+
+    // Once Thursday 7 AM arrives, the Wednesday 8:30 AM message surfaces too.
+    const thuSevenAm = local(2026, 8, 6, 7, 0);
+    const nextDay = deriveStream(byKey([beforeRelease, afterRelease]), ME, { type: "inbox" }, {}, false, {}, {}, {}, null, behaviors, thuSevenAm);
+    const [nextBundle] = items(nextDay);
+    expect(nextBundle?.type === "bundle" && nextBundle.threads.length).toBe(2);
+  });
+
+  it("weekly scheduled bundle withholds mail after Monday 7 AM until next Monday 7 AM", () => {
+    const wedNoon = local(2026, 8, 5, 12, 0);
+    const tueMail = msg({ category: "forums", date: local(2026, 8, 4, 10, 0) });
+    const behaviors = {
+      forums: { bundleInInbox: true, schedule: "weekly" as const, skipInbox: false },
+    };
+
+    const wedInbox = deriveStream(byKey([tueMail]), ME, { type: "inbox" }, {}, false, {}, {}, {}, null, behaviors, wedNoon);
+    expect(items(wedInbox)).toHaveLength(0);
+    expect(wedInbox.threadCount).toBe(0);
+
+    const nextMonSevenAm = local(2026, 8, 10, 7, 0);
+    const monInbox = deriveStream(byKey([tueMail]), ME, { type: "inbox" }, {}, false, {}, {}, {}, null, behaviors, nextMonSevenAm);
+    expect(kinds(monInbox)).toEqual(["bundle"]);
+  });
+});

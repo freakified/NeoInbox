@@ -13,6 +13,11 @@ import {
   undoTimers,
 } from "./toastsSlice";
 import { BACKUP_LOCAL_KEYS } from "../shared/backup";
+import {
+  deleteBundleBehaviorInStorage,
+  isDefaultBundleBehavior,
+  setBundleBehaviorInStorage,
+} from "../shared/bundleBehavior";
 import { MESSAGE_DETAILS_VERSION } from "../shared/details";
 import type { MessageKey } from "../shared/messageKey";
 
@@ -60,7 +65,7 @@ export const mailSlice = (
   get: StoreGet,
 ): Pick<
   MailStore,
-  "pin" | "doneThread" | "snoozeThread" | "unsnoozeThread" | "trashThread" | "spamThread" | "moveToInboxThread" | "setRouteRule" | "deleteRouteRule" | "applyCategoryLocally" | "setCustomBundle" | "deleteCustomBundle" | "hydrateThreadDetails" | "markThreadRead" | "retryBackfill" | "openBundleSettings" | "closeBundleSettings" | "reclassify" | "importBackup" | "importArchive" | "stopArchiveImport"
+  "pin" | "doneThread" | "snoozeThread" | "unsnoozeThread" | "trashThread" | "spamThread" | "moveToInboxThread" | "setRouteRule" | "deleteRouteRule" | "applyCategoryLocally" | "setCustomBundle" | "deleteCustomBundle" | "setBundleBehavior" | "hydrateThreadDetails" | "markThreadRead" | "retryBackfill" | "openBundleSettings" | "closeBundleSettings" | "reclassify" | "importBackup" | "importArchive" | "stopArchiveImport"
 > => ({
   pin: (messageKey, pinned) => {
     flushDelta(set, get);
@@ -196,11 +201,22 @@ export const mailSlice = (
     send({ type: "set-custom-bundle", bundle });
   },
   deleteCustomBundle: (id) => {
+    const nextBehaviors = { ...get().bundleBehaviors };
+    delete nextBehaviors[id];
     set({
       customBundles: get().customBundles.filter((b) => b.id !== id),
       routeRules: get().routeRules.filter((r) => r.target !== id),
+      bundleBehaviors: nextBehaviors,
     });
+    void deleteBundleBehaviorInStorage(id);
     send({ type: "delete-custom-bundle", id });
+  },
+  setBundleBehavior: (category, behavior) => {
+    const next = { ...get().bundleBehaviors };
+    if (isDefaultBundleBehavior(behavior)) delete next[category];
+    else next[category] = behavior;
+    set({ bundleBehaviors: next });
+    void setBundleBehaviorInStorage(category, behavior);
   },
   hydrateThreadDetails: (messageKeys) => {
     // Sent and draft rows are cached from headers alone so nothing downloads

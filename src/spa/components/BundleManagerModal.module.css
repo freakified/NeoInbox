@@ -562,6 +562,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-top: 8px;
 }
 
 .ruleHelp {
@@ -633,8 +634,15 @@
 .ruleInputRow {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
-  max-width: 560px;
+  max-width: 600px;
+}
+
+.ruleInputActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .senderBlock {
@@ -928,5 +936,122 @@
 .statusButton {
   grid-column: 2;
   justify-self: start;
+  margin-top: 8px;
+}
+
+/* Classic Inbox "Bundle messages in the inbox" On/Off toggle and sub-options. */
+.bundleSwitchRow {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.bundleSwitchLabel {
+  color: var(--color-md-on-surface);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bundleSwitch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 60px;
+  height: 26px;
+  padding: 2px;
+  border: 1px solid var(--color-md-divider);
+  border-radius: 3px;
+  background: var(--color-md-surface-subtle);
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.bundleSwitchOn {
+  background: var(--color-md-primary-btn-bg);
+  border-color: var(--color-md-primary-btn-bg);
+}
+
+.bundleSwitch:focus-visible {
+  outline: 2px solid var(--color-md-primary);
+  outline-offset: 2px;
+}
+
+.bundleSwitchText {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  user-select: none;
+  color: var(--color-md-secondary-text);
+  padding-left: 22px;
+}
+
+.bundleSwitchOn .bundleSwitchText {
+  color: var(--color-md-primary-btn-text);
+  padding-left: 0;
+  padding-right: 22px;
+}
+
+.bundleSwitchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--color-md-surface-elevated);
+  box-shadow: var(--shadow-elevation-1);
+  transition: transform 150ms ease;
+}
+
+.bundleSwitchOn .bundleSwitchThumb {
+  transform: translateX(30px);
+}
+
+.bundleSubPanel {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scheduleHint {
+  color: var(--color-md-secondary-text);
+  margin-left: 6px;
+  font-size: 13px;
+}
+
+.skipWarning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 2px;
+  background: #fff3e0;
+  color: rgba(0, 0, 0, 0.87);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.skipWarningTitle {
+  display: block;
+}
+
+:global(:root[data-theme="dark"]) .skipWarning {
+  background: rgba(255, 183, 77, 0.16);
+  color: var(--color-md-on-surface);
+}
+
+.skipWarningIcon {
+  flex: 0 0 auto;
+  font-size: 18px;
+  color: var(--color-snooze);
+  margin-top: 1px;
+}
+
+.addRuleTriggerRow {
   margin-top: 8px;
 }

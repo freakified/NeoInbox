@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { LayoutGroup } from "framer-motion";
 import {
+  useBundleBehaviors,
   useBundleSettings,
   useConnectionState,
   useHydrated,
@@ -11,6 +12,7 @@ import {
   type StreamSection,
   type StreamView,
 } from "../store/mailStore";
+import { getBundleBehavior } from "../shared/bundleBehavior";
 import { CATEGORIES, getCategoryMeta, visibleCategories } from "../shared/categories";
 import { resolveThread } from "../shared/threading";
 import type { MessageKey } from "../shared/messageKey";
@@ -207,6 +209,7 @@ export const App = () => {
   const loadingHistory = useMailStore((st) => st.loadingHistory);
   const loadOlderHistory = useMailStore((st) => st.loadOlderHistory);
   const customBundles = useMailStore((st) => st.customBundles);
+  const bundleBehaviors = useBundleBehaviors();
 
   const { doneMessages } = useBulkActions();
 
@@ -357,8 +360,8 @@ export const App = () => {
   // Trips isn't listed with the bundles: like Google Inbox, it gets a
   // top-level drawer entry (each trip also rows up in the inbox on its own).
   // Turned off, Travel is listed as a bundle in its place.
-  const bundles = useMemo(
-    () => [
+  const { bundledInInbox, unbundled } = useMemo(() => {
+    const all = [
       ...visibleCategories(Object.keys(CATEGORIES), tripsEnabled).filter(
         (category) => category !== "personal",
       ),
@@ -366,9 +369,12 @@ export const App = () => {
     ].map((category) => ({
       id: category,
       meta: getCategoryMeta(category, customBundles),
-    })),
-    [customBundles, tripsEnabled],
-  );
+    }));
+    return {
+      bundledInInbox: all.filter((b) => getBundleBehavior(bundleBehaviors, b.id).bundleInInbox),
+      unbundled: all.filter((b) => !getBundleBehavior(bundleBehaviors, b.id).bundleInInbox),
+    };
+  }, [customBundles, tripsEnabled, bundleBehaviors]);
   // Stable so the global key listener below isn't torn down and re-added on
   // every render of the stream.
   const navigate = useCallback((view: StreamView) => {
@@ -731,6 +737,23 @@ export const App = () => {
               </button>
             )}
             <div className={s.headerRight}>
+              {(activeView.type === "bundle" || activeView.type === "trips") && (
+                <button
+                  type="button"
+                  className={s.menuBtn}
+                  title={activeView.type === "trips" ? "Trips settings" : "Bundle settings"}
+                  aria-label={activeView.type === "trips" ? "Trips settings" : "Bundle settings"}
+                  onClick={() =>
+                    openBundleSettings(
+                      activeView.type === "trips"
+                        ? { pane: "trips" }
+                        : { category: activeView.category },
+                    )
+                  }
+                >
+                  <Icon name="settings" className={s.menuIcon} />
+                </button>
+              )}
               {syncFailed && (
                 <button
                   type="button"
@@ -845,7 +868,7 @@ export const App = () => {
                   <span>Trips</span>
                 </button>
               )}
-              {bundles.map(({ id, meta }) => (
+              {bundledInInbox.map(({ id, meta }) => (
                 <button
                   type="button"
                   key={id}
@@ -861,6 +884,27 @@ export const App = () => {
                 </button>
               ))}
             </div>
+
+            {unbundled.length > 0 && (
+              <div className={s.drawerGroup}>
+                <div className={s.drawerLabel}>Unbundled</div>
+                {unbundled.map(({ id, meta }) => (
+                  <button
+                    type="button"
+                    key={id}
+                    {...navProps({ type: "bundle", category: id })}
+                    onClick={() => navigate({ type: "bundle", category: id })}
+                  >
+                    <Icon
+                      name={meta.icon}
+                      className={s.navIcon}
+                      style={{ color: bundleForegroundColor(meta.color, theme) }}
+                    />
+                    <span>{meta.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </nav>
         </aside>
 

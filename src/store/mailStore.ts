@@ -10,6 +10,13 @@ import { mailSlice } from "./mailSlice";
 import { connectPort } from "./portClient";
 import { searchCachedMail } from "./search";
 import { log } from "../shared/log";
+import {
+  BUNDLE_BEHAVIORS_KEY,
+  getBundleBehaviors,
+  nextAnyScheduledRelease,
+  normalizeBundleBehaviorMap,
+  type BundleBehaviorMap,
+} from "../shared/bundleBehavior";
 import { getTripsEnabled, TRIPS_ENABLED_KEY } from "../shared/tripsSetting";
 import { remindersSlice, startReminderWakeTimer } from "./remindersSlice";
 import { applyServerMsg } from "./serverMsg";
@@ -58,6 +65,8 @@ export const useMailStore = create<MailStore>((set, get) => ({
   tripsById: {},
   tripMembershipByKey: {},
   tripsEnabled: true,
+  bundleBehaviors: {},
+  scheduleTick: 0,
   toasts: [],
   pendingReplies: [],
   newMessageRequest: null,
@@ -78,17 +87,27 @@ export const useMailStore = create<MailStore>((set, get) => ({
 
   init: async () => {
     if (get().hydrated) return;
-    const [rawBundles, routeRules, snoozes, reminders, trips, tripMemberships, accounts, tripsEnabled] =
-      await Promise.all([
-        db.customBundles.toArray(),
-        db.routeRules.toArray(),
-        db.snoozes.toArray(),
-        db.reminders.toArray(),
-        db.trips.toArray(),
-        db.tripMemberships.toArray(),
-        listAccounts(),
-        getTripsEnabled(),
-      ]);
+    const [
+      rawBundles,
+      routeRules,
+      snoozes,
+      reminders,
+      trips,
+      tripMemberships,
+      accounts,
+      tripsEnabled,
+      bundleBehaviors,
+    ] = await Promise.all([
+      db.customBundles.toArray(),
+      db.routeRules.toArray(),
+      db.snoozes.toArray(),
+      db.reminders.toArray(),
+      db.trips.toArray(),
+      db.tripMemberships.toArray(),
+      listAccounts(),
+      getTripsEnabled(),
+      getBundleBehaviors(),
+    ]);
     const { rows, historyFrom } = await loadStartupMessages(tripMemberships);
     const customBundles = rawBundles.sort((a, b) => a.order - b.order);
     const messagesByKey: Record<string, RawMessage> = {};
@@ -112,12 +131,34 @@ export const useMailStore = create<MailStore>((set, get) => ({
       tripsById,
       tripMembershipByKey,
       tripsEnabled,
+      bundleBehaviors,
       accountFilter: startingAccountFilter(accounts),
     });
 
+    let scheduleTimer: ReturnType<typeof setTimeout> | undefined;
+    const armScheduleTimer = () => {
+      clearTimeout(scheduleTimer);
+      const next = nextAnyScheduledRelease(get().bundleBehaviors, Date.now());
+      if (next === null) return;
+      // Cap delay to 24h so setTimeout never overflows or drifts across sleeps.
+      const delay = Math.min(Math.max(1_000, next - Date.now() + 250), 24 * 60 * 60 * 1000);
+      scheduleTimer = setTimeout(() => {
+        set({ scheduleTick: Date.now() });
+        armScheduleTimer();
+      }, delay);
+    };
+    armScheduleTimer();
+    useMailStore.subscribe((state, prev) => {
+      if (state.bundleBehaviors !== prev.bundleBehaviors) armScheduleTimer();
+    });
+
     messenger.storage.onChanged.addListener((changes, area) => {
-      const change = (changes as Record<string, { newValue?: unknown }>)[TRIPS_ENABLED_KEY];
-      if (area === "local" && change) set({ tripsEnabled: change.newValue !== false });
+      if (area !== "local") return;
+      const map = changes as Record<string, { newValue?: unknown }>;
+      if (map[TRIPS_ENABLED_KEY]) set({ tripsEnabled: map[TRIPS_ENABLED_KEY].newValue !== false });
+      if (map[BUNDLE_BEHAVIORS_KEY]) {
+        set({ bundleBehaviors: normalizeBundleBehaviorMap(map[BUNDLE_BEHAVIORS_KEY].newValue) });
+      }
     });
 
     startReminderWakeTimer(get);
@@ -211,6 +252,8 @@ export const useStreamForView = (view: StreamView, pinnedOnly = false): Stream =
   const tripsById = useMailStore((s) => s.tripsById);
   const tripMembershipByKey = useMailStore((s) => s.tripMembershipByKey);
   const tripsEnabled = useMailStore((s) => s.tripsEnabled);
+  const bundleBehaviors = useMailStore((s) => s.bundleBehaviors);
+  const scheduleTick = useMailStore((s) => s.scheduleTick);
   const accountFilter = useMailStore((s) => s.accountFilter);
   return useMemo(
     () =>
@@ -225,6 +268,8 @@ export const useStreamForView = (view: StreamView, pinnedOnly = false): Stream =
         tripsEnabled ? tripsById : NO_TRIPS,
         tripsEnabled ? tripMembershipByKey : NO_MEMBERSHIPS,
         accountFilter,
+        bundleBehaviors,
+        Math.max(scheduleTick, Date.now()),
       ),
     [
       messagesByKey,
@@ -236,9 +281,15 @@ export const useStreamForView = (view: StreamView, pinnedOnly = false): Stream =
       tripsById,
       tripMembershipByKey,
       tripsEnabled,
+      bundleBehaviors,
+      scheduleTick,
       accountFilter,
     ],
   );
+}
+
+export const useBundleBehaviors = (): BundleBehaviorMap => {
+  return useMailStore((s) => s.bundleBehaviors);
 }
 
 export const useHydrated = (): boolean => {

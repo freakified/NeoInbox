@@ -1,4 +1,5 @@
 import type { Backup } from "../shared/backup";
+import type { BundleBehavior, BundleBehaviorMap } from "../shared/bundleBehavior";
 import type { ComposeDraft } from "../shared/compose";
 import type { MessageKey } from "../shared/messageKey";
 import type { ThreadRef } from "../shared/threading";
@@ -108,6 +109,10 @@ export interface MailStore {
   tripMembershipByKey: Record<string, TripMembershipRecord>;
   /** Off files travel mail in a Travel bundle instead; see tripsSetting.ts. */
   tripsEnabled: boolean;
+  /** Per-bundle delivery behavior (bundle in inbox, schedule, skip inbox). */
+  bundleBehaviors: BundleBehaviorMap;
+  /** Bumped when a scheduled bundle's delivery time arrives so the stream refreshes. */
+  scheduleTick: number;
   toasts: ToastRecord[];
   pendingReplies: PendingReply[];
   bundleSettings: BundleSettingsRequest | null;
@@ -155,6 +160,7 @@ export interface MailStore {
   applyCategoryLocally: (messageKeys: MessageKey[], category: Category | null) => void;
   setCustomBundle: (bundle: CustomBundleRecord) => void;
   deleteCustomBundle: (id: string) => void;
+  setBundleBehavior: (category: Category, behavior: BundleBehavior) => void;
   /**
    * A new reminder in the account shown (the default account when every
    * account is shown), optionally pinned or snoozed from the start.

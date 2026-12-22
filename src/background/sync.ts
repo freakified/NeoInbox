@@ -4,6 +4,7 @@ import { isTripCandidate, scheduleTripExtraction } from "./extract";
 import {
   applyMessageDetailsForOrigin,
   classifyMessage,
+  doneMessage,
   loadMessageBody,
   type MessageBody,
 } from "./ingest";
@@ -17,6 +18,7 @@ import { headerToRawMessage, keyOfHeader } from "./messageMap";
 import { broadcast } from "./port";
 import { wakeSnoozesForNewMail } from "./snooze";
 import { db } from "../store/db";
+import { getBundleBehavior, getBundleBehaviors } from "../shared/bundleBehavior";
 import { sanitizeTags } from "../shared/categories";
 import {
   collectArchiveFolders,
@@ -27,7 +29,7 @@ import {
   originInMixedInbox,
 } from "../shared/folders";
 import { log } from "../shared/log";
-import type { MessageKey } from "../shared/messageKey";
+import { messageKeyOf, type MessageKey } from "../shared/messageKey";
 import type { MessageOrigin, RawMessage } from "../shared/types";
 
 type MessageList = { id?: string | null; messages: messenger.messages.MessageHeader[] };
@@ -311,6 +313,44 @@ const onInboxFolderInfoChanged = async (
   }, 5_000);
 };
 
+/**
+ * Archives newly arrived inbox mail that belongs to a bundle configured with
+ * "Skip the inbox". Runs before the delta is broadcast so the message lands
+ * straight in Done and the bundle view.
+ */
+const autoArchiveSkipped = async (added: RawMessage[]): Promise<RawMessage[]> => {
+  const behaviors = await getBundleBehaviors();
+  if (!Object.keys(behaviors).length) return added;
+  const result: RawMessage[] = [];
+  for (const m of added) {
+    if (m.origin !== "inbox" || m.pinned || !m.category) {
+      result.push(m);
+      continue;
+    }
+    const behavior = getBundleBehavior(behaviors, m.category);
+    if (behavior.bundleInInbox || !behavior.skipInbox) {
+      result.push(m);
+      continue;
+    }
+    try {
+      const archived = await doneMessage(m.key);
+      const row: RawMessage = { ...m, origin: "done" };
+      if (archived) {
+        row.tbId = archived.id;
+        row.folderId = archived.folderId;
+        row.key = messageKeyOf(row);
+      }
+      if (row.key !== m.key) await db.messages.delete(m.key);
+      await db.messages.put(row);
+      result.push(row);
+    } catch (e) {
+      log.warn("sync", "auto-archive for skipped bundle failed", { key: m.key, e: String(e) });
+      result.push(m);
+    }
+  }
+  return result;
+};
+
 export const wireSyncEngine = (): void => {
   const onFolderInfoChanged = messenger.folders?.onFolderInfoChanged;
   if (onFolderInfoChanged) {
@@ -354,6 +394,7 @@ export const wireSyncEngine = (): void => {
         added = await cacheMessages(list.messages, "inbox");
       }
       if (!added.length) return;
+      added = await autoArchiveSkipped(added);
       broadcast({ type: "delta", added });
       if (added.some((m) => isTripCandidate(m))) scheduleTripExtraction();
       await wakeSnoozesForNewMail(added.filter((m) => m.origin === "inbox"));

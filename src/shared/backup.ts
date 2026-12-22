@@ -19,7 +19,12 @@ export const BACKUP_FORMAT = "neoinbox-backup";
 export const BACKUP_VERSION = 1;
 
 /** storage.local keys a backup carries; the background reads these. */
-export const BACKUP_STORAGE_KEYS = ["tripsEnabled", "openMode", "openOnStartup"] as const;
+export const BACKUP_STORAGE_KEYS = [
+  "tripsEnabled",
+  "bundleBehaviors",
+  "openMode",
+  "openOnStartup",
+] as const;
 
 /**
  * localStorage keys a backup carries, as the raw strings stored. Each reader

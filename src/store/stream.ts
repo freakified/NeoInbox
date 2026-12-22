@@ -1,4 +1,10 @@
 import { buildThreads } from "../shared/threading";
+import {
+  getBundleBehavior,
+  lastScheduledRelease,
+  previousScheduledRelease,
+  type BundleBehaviorMap,
+} from "../shared/bundleBehavior";
 import { pinKeyOf } from "../shared/pinKey";
 import { tripIdOfThread, tripWhen } from "../shared/trips";
 import type {
@@ -115,6 +121,8 @@ export const deriveStream = (
   tripMembershipByKey: Record<string, TripMembershipRecord> = {},
   /** Only this account's mail; null for every account. */
   accountId: string | null = null,
+  bundleBehaviors: Readonly<BundleBehaviorMap> = {},
+  now: number = Date.now(),
 ): Stream => {
   const allMessages = Object.values(messagesByKey);
   const anchorOrigins: ReadonlySet<MessageOrigin> = new Set(
@@ -236,12 +244,23 @@ export const deriveStream = (
       }
       arr.push(t);
     } else if (showInboxBundles && t.category && !t.pinned) {
-      let arr = byCategory.get(t.category);
-      if (!arr) {
-        arr = [];
-        byCategory.set(t.category, arr);
+      const behavior = getBundleBehavior(bundleBehaviors, t.category);
+      if (behavior.bundleInInbox) {
+        if (behavior.schedule !== "arrive") {
+          const cutoff = lastScheduledRelease(behavior.schedule, now);
+          if (t.latestDate > cutoff) continue;
+        }
+        let arr = byCategory.get(t.category);
+        if (!arr) {
+          arr = [];
+          byCategory.set(t.category, arr);
+        }
+        arr.push(t);
+      } else if (behavior.skipInbox) {
+        continue;
+      } else {
+        personal.push(t);
       }
-      arr.push(t);
     } else {
       personal.push(t);
     }
@@ -276,9 +295,16 @@ export const deriveStream = (
     ...tripItems,
     ...[...byCategory.entries()].map(([category, ts]) => {
       const sorted = [...ts].sort((a, b) => b.latestDate - a.latestDate);
+      let date = sorted[0]?.latestDate ?? 0;
+      const behavior = getBundleBehavior(bundleBehaviors, category);
+      if (behavior.bundleInInbox && behavior.schedule !== "arrive" && date > 0) {
+        const cutoff = lastScheduledRelease(behavior.schedule, now);
+        const prevCutoff = previousScheduledRelease(behavior.schedule, cutoff);
+        if (date > prevCutoff && date <= cutoff) date = cutoff;
+      }
       return {
         type: "bundle" as const,
-        date: sorted[0]?.latestDate ?? 0,
+        date,
         category,
         threads: sorted,
       };
@@ -295,7 +321,6 @@ export const deriveStream = (
     ...reminderItems,
   ].sort((a, b) => view.type === "snoozed" ? a.date - b.date : b.date - a.date);
 
-  const now = Date.now();
   if (showTripsView) {
     // Upcoming (soonest first, including trips under way), then past trips
     // by year, newest first.
@@ -361,6 +386,9 @@ export const deriveStream = (
     return view.type === "snoozed" ? aDate - bDate : bDate - aDate;
   });
 
-  const threadCount = threads.length + reminderItems.length;
+  let visibleThreads = personal.length;
+  for (const arr of byCategory.values()) visibleThreads += arr.length;
+  for (const arr of byTrip.values()) visibleThreads += arr.length;
+  const threadCount = visibleThreads + reminderItems.length;
   return { sections, threadCount, view };
 }

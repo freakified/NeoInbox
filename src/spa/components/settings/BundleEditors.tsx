@@ -1,9 +1,14 @@
 import { clsx } from "clsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  getBundleBehavior,
+  type BundleBehavior,
+  type BundleSchedule,
+} from "../../../shared/bundleBehavior";
 import { CATEGORIES } from "../../../shared/categories";
 import { normalizeRuleValue, ruleTypeLabel } from "../../../shared/routeRules";
 import type { BuiltinCategory, Category, RouteRuleRecord, Thread } from "../../../shared/types";
-import { useMailStore, useRouteRules } from "../../../store/mailStore";
+import { useBundleBehaviors, useMailStore, useRouteRules } from "../../../store/mailStore";
 import { bundleForegroundColor } from "../../lib/bundleColors";
 import { useResolvedTheme } from "../../lib/themePrefs";
 import { Icon } from "../Icon";
@@ -16,7 +21,6 @@ import {
   CUSTOM_BUNDLE_ICONS,
   EXCLUSIONS,
   rulePlaceholder,
-  rulePreview,
   type RuleBadge,
   threadBadge,
 } from "./bundleForm";
@@ -29,6 +33,7 @@ const RuleComposer = ({
   onRuleTypeChange,
   onRuleValueChange,
   onAddRule,
+  onCancel,
   conflict,
 }: {
   ruleType: RuleType;
@@ -38,6 +43,7 @@ const RuleComposer = ({
   onRuleTypeChange: (type: RuleType) => void;
   onRuleValueChange: (value: string) => void;
   onAddRule: () => void;
+  onCancel?: () => void;
   conflict?: string;
 }) => (
   <div className={s.ruleComposer}>
@@ -50,9 +56,6 @@ const RuleComposer = ({
         <RuleChoice active={ruleType === "subject_keyword"} disabled={!threadDefaults.subject_keyword} label="Subject contains" onClick={() => onRuleTypeChange("subject_keyword")} />
       </div>
     )}
-    <div className={s.ruleHelp}>
-      <span>{rulePreview(ruleType, ruleValue)}</span>
-    </div>
     {conflict && (
       <div className={s.ruleConflict}>
         <Icon name="info" className={s.ruleConflictIcon} />
@@ -78,15 +81,85 @@ const RuleComposer = ({
         className={s.input}
         value={ruleValue}
         placeholder={rulePlaceholder(ruleType)}
+        autoFocus
         onChange={(e) => onRuleValueChange(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && onAddRule()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onAddRule();
+          else if (e.key === "Escape" && onCancel) {
+            e.preventDefault();
+            e.stopPropagation();
+            onCancel();
+          }
+        }}
       />
-      <button type="button" className={s.primaryBtn} disabled={!normalizeRuleValue(ruleType, ruleValue)} onClick={onAddRule}>
-        Add rule
-      </button>
+      <div className={s.ruleInputActions}>
+        <button type="button" className={s.primaryBtn} disabled={!normalizeRuleValue(ruleType, ruleValue)} onClick={onAddRule}>
+          Add
+        </button>
+        {onCancel && (
+          <button type="button" className={s.textBtn} onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
     </div>
   </div>
 );
+
+const CollapsibleRuleComposer = ({
+  resetKey,
+  ruleType,
+  ruleValue,
+  thread,
+  threadDefaults,
+  onRuleTypeChange,
+  onRuleValueChange,
+  onAddRule,
+  conflict,
+}: {
+  resetKey: string;
+  ruleType: RuleType;
+  ruleValue: string;
+  thread?: Thread;
+  threadDefaults: Record<RuleType, string>;
+  onRuleTypeChange: (type: RuleType) => void;
+  onRuleValueChange: (value: string) => void;
+  onAddRule: () => void;
+  conflict?: string;
+}) => {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [resetKey]);
+
+  if (!open) {
+    return (
+      <div className={s.addRuleTriggerRow}>
+        <button type="button" className={s.primaryBtn} onClick={() => setOpen(true)}>
+          Add rule
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <RuleComposer
+      ruleType={ruleType}
+      ruleValue={ruleValue}
+      thread={thread}
+      threadDefaults={threadDefaults}
+      onRuleTypeChange={onRuleTypeChange}
+      onRuleValueChange={onRuleValueChange}
+      onAddRule={() => {
+        onAddRule();
+        setOpen(false);
+      }}
+      onCancel={() => setOpen(false)}
+      conflict={conflict}
+    />
+  );
+};
 
 
 export const ThreadRouteSummary = ({
@@ -150,6 +223,102 @@ export const ThreadRouteSummary = ({
   );
 };
 
+const SCHEDULE_OPTIONS: { value: BundleSchedule; label: string; hint?: string }[] = [
+  { value: "arrive", label: "As messages arrive" },
+  { value: "daily", label: "Once a day", hint: "7AM" },
+  { value: "weekly", label: "Once a week", hint: "Mon, 7AM" },
+];
+
+const BundleBehaviorSection = ({ category }: { category: Category }) => {
+  const bundleBehaviors = useBundleBehaviors();
+  const setBundleBehavior = useMailStore((st) => st.setBundleBehavior);
+  const behavior = getBundleBehavior(bundleBehaviors, category);
+  const switchLabelId = useId();
+  const scheduleName = useId();
+
+  const update = (patch: Partial<BundleBehavior>) => {
+    setBundleBehavior(category, { ...behavior, ...patch });
+  };
+
+  return (
+    <section className={s.section}>
+      <div className={s.bundleSwitchRow}>
+        <span
+          id={switchLabelId}
+          className={s.bundleSwitchLabel}
+          onClick={() => update({ bundleInInbox: !behavior.bundleInInbox })}
+        >
+          Bundle messages in the inbox
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={behavior.bundleInInbox}
+          aria-labelledby={switchLabelId}
+          className={clsx(s.bundleSwitch, behavior.bundleInInbox && s.bundleSwitchOn)}
+          onClick={() => update({ bundleInInbox: !behavior.bundleInInbox })}
+        >
+          <span className={s.bundleSwitchText} aria-hidden="true">
+            {behavior.bundleInInbox ? "On" : "Off"}
+          </span>
+          <span className={s.bundleSwitchThumb} aria-hidden="true" />
+        </button>
+      </div>
+
+      {behavior.bundleInInbox ? (
+        <div className={s.bundleSubPanel}>
+          <h4 className={s.sectionTitle}>Show bundle</h4>
+          <div className={s.policyChoices}>
+            {SCHEDULE_OPTIONS.map((option) => (
+              <label className={s.policyChoice} key={option.value}>
+                <input
+                  type="radio"
+                  name={scheduleName}
+                  checked={behavior.schedule === option.value}
+                  onChange={() => update({ schedule: option.value })}
+                  className={s.policyInput}
+                />
+                <span>
+                  {option.label}
+                  {option.hint && <span className={s.scheduleHint}>{option.hint}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className={s.bundleSubPanel}>
+          <label className={clsx(s.policyChoice, s.twoLineChoice)}>
+            <input
+              type="checkbox"
+              checked={behavior.skipInbox}
+              onChange={(e) => update({ skipInbox: e.target.checked })}
+              className={s.checkInput}
+            />
+            <span className={s.choiceText}>
+              <span>Skip the inbox</span>
+              <span className={s.choiceHint}>
+                Don&apos;t show this bundle&apos;s email in the Inbox.
+              </span>
+            </span>
+          </label>
+          {behavior.skipInbox && (
+            <div className={s.skipWarning} role="note">
+              <Icon name="warning" className={s.skipWarningIcon} />
+              <span>
+                <strong className={s.skipWarningTitle}>
+                  Messages matching this bundle will be automatically archived.
+                </strong>
+                This could result in missed emails.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};
+
 export const BuiltinBundleEditor = ({
   category,
   ruleType,
@@ -194,11 +363,11 @@ export const BuiltinBundleEditor = ({
         />
         <div>
           <h3 className={s.editorTitle}>{meta.name}</h3>
-          <p className={s.editorDesc}>
-            {category === "personal"
-              ? "Messages matching the rules added here will never be bundled."
-              : "Messages matching the rules added here will be sent to this bundle."}
-          </p>
+          {category === "personal" && (
+            <p className={s.editorDesc}>
+              Messages matching the rules added here will never be bundled.
+            </p>
+          )}
         </div>
       </div>
       {settings}
@@ -222,11 +391,8 @@ export const BuiltinBundleEditor = ({
             ))}
           </div>
         )}
-      </section>
-
-      <section className={s.section}>
-        <h4 className={s.sectionTitle}>{thread ? "Add from thread" : "Add rule"}</h4>
-        <RuleComposer
+        <CollapsibleRuleComposer
+          resetKey={category}
           ruleType={ruleType}
           ruleValue={ruleValue}
           thread={thread}
@@ -237,6 +403,8 @@ export const BuiltinBundleEditor = ({
           conflict={conflict}
         />
       </section>
+
+      {category !== "personal" && <BundleBehaviorSection category={category} />}
     </div>
   );
 };
@@ -399,7 +567,8 @@ export const CustomBundleEditor = ({
             ))}
           </div>
         )}
-        <RuleComposer
+        <CollapsibleRuleComposer
+          resetKey={form.id}
           ruleType={ruleType}
           ruleValue={ruleValue}
           thread={thread}
@@ -410,6 +579,8 @@ export const CustomBundleEditor = ({
           conflict={conflict}
         />
       </section>
+
+      <BundleBehaviorSection category={form.id} />
 
       <div className={s.formActions}>
         <button type="button" className={s.deleteBtn} onClick={onDelete}>
