@@ -60,6 +60,14 @@ export const BundleManagerModal = ({
   const tripsEnabled = useMailStore((st) => st.tripsEnabled);
 
   const firstMessage = thread?.messages[0];
+  const liveThreadCategory = useMailStore((st) => {
+    if (!thread) return null;
+    for (const m of thread.messages) {
+      const live = st.messagesByKey[m.key];
+      if (live) return live.category;
+    }
+    return thread.category;
+  });
   const theme = useResolvedTheme();
   const sender = useMemo(
     () => parseSender(firstMessage?.author ?? ""),
@@ -177,8 +185,26 @@ export const BundleManagerModal = ({
     if (pendingName.current) saveBundle(pendingName.current);
   }, []);
 
+  const isThreadBundle = (target: Category | null): boolean => {
+    if (!thread || !target) return false;
+    const current: Category = liveThreadCategory ?? "personal";
+    const winnerTarget = threadMatches[0]?.target ?? null;
+    return target === current || target === winnerTarget;
+  };
+
+  const canSeedFromThread = (target: Category | null): boolean =>
+    isThreadBundle(target) || (!!thread && !!target && target === initialCategory);
+
   const choose = (next: SelectedPane) => {
     setSelected(next);
+    const nextTarget: Category | null =
+      next.kind === "builtin" ? next.id : next.kind === "custom" ? next.id : null;
+    if (canSeedFromThread(nextTarget)) {
+      setRuleType(initialRuleType);
+      setRuleValue(initialRuleValue);
+    } else {
+      setRuleValue("");
+    }
     if (next.kind === "custom") {
       const bundle = customBundles.find((b) => b.id === next.id);
       if (bundle) {
@@ -285,12 +311,12 @@ export const BundleManagerModal = ({
         ? `Moved ${value} from ${targetName(previous.target)} to ${name}`
         : `Rule added to ${name}`,
     );
-    setRuleValue(thread ? normalizeRuleValue(ruleType, threadRuleDefaults[ruleType]) : "");
+    setRuleValue(canSeedFromThread(selectedTarget) ? normalizeRuleValue(ruleType, threadRuleDefaults[ruleType]) : "");
   };
 
   const setThreadRule = (type: RuleType) => {
     setRuleType(type);
-    setRuleValue(thread ? threadRuleDefaults[type] : "");
+    setRuleValue(canSeedFromThread(selectedTarget) ? threadRuleDefaults[type] : "");
   };
 
   // The Trips pane and the Travel bundle swap places as trips turn on and off.
@@ -521,7 +547,7 @@ export const BundleManagerModal = ({
               <TripSettings onToggle={onTripsToggle} />
             ) : (
               <>
-                {thread && (
+                {thread && isThreadBundle(selectedTarget) && (
                   <ThreadRouteSummary
                     thread={thread}
                     matches={threadMatches}
@@ -533,8 +559,6 @@ export const BundleManagerModal = ({
                     category={selected.id}
                     ruleType={ruleType}
                     ruleValue={ruleValue}
-                    thread={thread}
-                    threadDefaults={threadRuleDefaults}
                     threadMatches={threadMatches}
                     highlightRuleId={highlightRuleId}
                     onRuleTypeChange={setThreadRule}
@@ -549,10 +573,8 @@ export const BundleManagerModal = ({
                   <CustomBundleEditor
                     form={form}
                     savedName={selectedCustom?.name ?? form.name}
-                    thread={thread}
                     ruleType={ruleType}
                     ruleValue={ruleValue}
-                    threadDefaults={threadRuleDefaults}
                     threadMatches={threadMatches}
                     highlightRuleId={highlightRuleId}
                     onFormChange={updateForm}

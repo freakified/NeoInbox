@@ -714,52 +714,12 @@
   flex-shrink: 0;
 }
 
-.ruleChoices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ruleChoice,
-.ruleChoiceActive {
-  min-width: 0;
-  border: none;
-  border-radius: 2px;
-  background: transparent;
-  color: var(--color-md-secondary-text);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-  padding: 8px 10px;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.ruleChoice:hover {
-  background: var(--color-md-hover);
-}
-
-.ruleChoiceActive {
-  color: var(--color-md-primary);
-  background: var(--color-md-accent-tint-soft);
-}
-
-.ruleChoice:disabled,
-.ruleChoiceActive:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .ruleInputRow {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   max-width: 600px;
-}
-
-.ruleInputRowSingle {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .ruleInputActions {

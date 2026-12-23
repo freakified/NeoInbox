@@ -40,8 +40,6 @@ const RULE_FILTER_LABEL: Record<RuleType, string> = {
 const RuleComposer = ({
   ruleType,
   ruleValue,
-  thread,
-  threadDefaults,
   onRuleTypeChange,
   onRuleValueChange,
   onAddRule,
@@ -50,8 +48,6 @@ const RuleComposer = ({
 }: {
   ruleType: RuleType;
   ruleValue: string;
-  thread?: Thread;
-  threadDefaults: Record<RuleType, string>;
   onRuleTypeChange: (type: RuleType) => void;
   onRuleValueChange: (value: string) => void;
   onAddRule: () => void;
@@ -59,35 +55,24 @@ const RuleComposer = ({
   conflict?: string;
 }) => (
   <div className={s.ruleComposer}>
-    {thread && (
-      <div className={s.ruleChoices}>
-        <RuleChoice active={ruleType === "domain"} disabled={!threadDefaults.domain} label={RULE_FILTER_LABEL.domain} onClick={() => onRuleTypeChange("domain")} />
-        <RuleChoice active={ruleType === "email"} disabled={!threadDefaults.email} label={RULE_FILTER_LABEL.email} onClick={() => onRuleTypeChange("email")} />
-        <RuleChoice active={ruleType === "sender_name"} disabled={!threadDefaults.sender_name} label={RULE_FILTER_LABEL.sender_name} onClick={() => onRuleTypeChange("sender_name")} />
-        <RuleChoice active={ruleType === "recipient"} disabled={!threadDefaults.recipient} label={RULE_FILTER_LABEL.recipient} onClick={() => onRuleTypeChange("recipient")} />
-        <RuleChoice active={ruleType === "subject_keyword"} disabled={!threadDefaults.subject_keyword} label={RULE_FILTER_LABEL.subject_keyword} onClick={() => onRuleTypeChange("subject_keyword")} />
-      </div>
-    )}
     {conflict && (
       <div className={s.ruleConflict}>
         <Icon name="info" className={s.ruleConflictIcon} />
         <span>{conflict}</span>
       </div>
     )}
-    <div className={clsx(s.ruleInputRow, thread && s.ruleInputRowSingle)}>
-      {!thread && (
-        <select
-          value={ruleType}
-          onChange={(e) => onRuleTypeChange(e.target.value as RuleType)}
-          className={s.select}
-        >
-          <option value="domain">{RULE_FILTER_LABEL.domain}</option>
-          <option value="email">{RULE_FILTER_LABEL.email}</option>
-          <option value="sender_name">{RULE_FILTER_LABEL.sender_name}</option>
-          <option value="recipient">{RULE_FILTER_LABEL.recipient}</option>
-          <option value="subject_keyword">{RULE_FILTER_LABEL.subject_keyword}</option>
-        </select>
-      )}
+    <div className={s.ruleInputRow}>
+      <select
+        value={ruleType}
+        onChange={(e) => onRuleTypeChange(e.target.value as RuleType)}
+        className={s.select}
+      >
+        <option value="domain">{RULE_FILTER_LABEL.domain}</option>
+        <option value="email">{RULE_FILTER_LABEL.email}</option>
+        <option value="sender_name">{RULE_FILTER_LABEL.sender_name}</option>
+        <option value="recipient">{RULE_FILTER_LABEL.recipient}</option>
+        <option value="subject_keyword">{RULE_FILTER_LABEL.subject_keyword}</option>
+      </select>
       <input
         type="text"
         className={s.input}
@@ -122,8 +107,6 @@ const CollapsibleRuleComposer = ({
   resetKey,
   ruleType,
   ruleValue,
-  thread,
-  threadDefaults,
   onRuleTypeChange,
   onRuleValueChange,
   onAddRule,
@@ -132,8 +115,6 @@ const CollapsibleRuleComposer = ({
   resetKey: string;
   ruleType: RuleType;
   ruleValue: string;
-  thread?: Thread;
-  threadDefaults: Record<RuleType, string>;
   onRuleTypeChange: (type: RuleType) => void;
   onRuleValueChange: (value: string) => void;
   onAddRule: () => void;
@@ -159,8 +140,6 @@ const CollapsibleRuleComposer = ({
     <RuleComposer
       ruleType={ruleType}
       ruleValue={ruleValue}
-      thread={thread}
-      threadDefaults={threadDefaults}
       onRuleTypeChange={onRuleTypeChange}
       onRuleValueChange={onRuleValueChange}
       onAddRule={() => {
@@ -206,7 +185,7 @@ export const ThreadRouteSummary = ({
 
   const precedence =
     matches.length > 1
-      ? `This messaged matched ${matches.length} rules, but only the most specific was applied.`
+      ? ` This message matched ${matches.length} rules, but only the most specific was applied.`
       : "";
   const text = winner
     ? stale
@@ -335,8 +314,6 @@ export const BuiltinBundleEditor = ({
   category,
   ruleType,
   ruleValue,
-  thread,
-  threadDefaults,
   threadMatches,
   highlightRuleId,
   onRuleTypeChange,
@@ -348,8 +325,6 @@ export const BuiltinBundleEditor = ({
   category: BuiltinCategory;
   ruleType: RuleType;
   ruleValue: string;
-  thread?: Thread;
-  threadDefaults: Record<RuleType, string>;
   threadMatches: readonly RouteRuleRecord[];
   highlightRuleId?: string;
   onRuleTypeChange: (type: RuleType) => void;
@@ -407,8 +382,6 @@ export const BuiltinBundleEditor = ({
           resetKey={category}
           ruleType={ruleType}
           ruleValue={ruleValue}
-          thread={thread}
-          threadDefaults={threadDefaults}
           onRuleTypeChange={onRuleTypeChange}
           onRuleValueChange={onRuleValueChange}
           onAddRule={onAddRule}
@@ -668,10 +641,8 @@ const BundleAppearancePicker = ({
 export const CustomBundleEditor = ({
   form,
   savedName,
-  thread,
   ruleType,
   ruleValue,
-  threadDefaults,
   threadMatches,
   highlightRuleId,
   onFormChange,
@@ -684,10 +655,8 @@ export const CustomBundleEditor = ({
 }: {
   form: BundleFormState;
   savedName: string;
-  thread?: Thread;
   ruleType: RuleType;
   ruleValue: string;
-  threadDefaults: Record<RuleType, string>;
   threadMatches: readonly RouteRuleRecord[];
   highlightRuleId?: string;
   onFormChange: (patch: Partial<BundleFormState>) => void;
@@ -764,8 +733,6 @@ export const CustomBundleEditor = ({
           resetKey={form.id}
           ruleType={ruleType}
           ruleValue={ruleValue}
-          thread={thread}
-          threadDefaults={threadDefaults}
           onRuleTypeChange={onRuleTypeChange}
           onRuleValueChange={onRuleValueChange}
           onAddRule={onAddRule}
@@ -825,24 +792,3 @@ const RuleRow = ({
     </div>
   );
 };
-
-const RuleChoice = ({
-  active,
-  disabled,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  disabled: boolean;
-  label: string;
-  onClick: () => void;
-}) => (
-  <button
-    type="button"
-    className={active ? s.ruleChoiceActive : s.ruleChoice}
-    disabled={disabled}
-    onClick={onClick}
-  >
-    {label}
-  </button>
-);
