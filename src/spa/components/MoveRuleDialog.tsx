@@ -23,7 +23,8 @@ export interface MoveRuleDialogProps {
   onConfirm: (type: RouteRuleType, value: string) => void;
 }
 
-const messageLabel = (count: number): string => (count === 1 ? "1 message" : `${count} messages`);
+const matchLabel = (count: number): string =>
+  count === 1 ? "Matches 1 message" : `Matches ${count} messages`;
 
 /** A rule record shape good enough for matchingRouteRules; never persisted. */
 const PREVIEW_ID = "__move-rule-preview__";
@@ -112,14 +113,18 @@ export const MoveRuleDialog = ({ target, thread, sender, onCancel, onConfirm }: 
           Move to {targetName}
         </h2>
         <p className={s.subtitle}>
-          Choose what future mail should also move here. Counts are existing inbox mail that matches.
+          What rule should be used to route this message and future ones like it to {targetName}?
         </p>
 
         <div className={s.options} role="radiogroup" aria-label="Rule type">
           {sender.email && (
             <RuleOption
               active={ruleType === "email"}
-              label={`From ${sender.email}`}
+              label={
+                <>
+                  From <strong>{sender.email}</strong>
+                </>
+              }
               count={countFor("email", sender.email)}
               onClick={() => setRuleType("email")}
             />
@@ -127,7 +132,11 @@ export const MoveRuleDialog = ({ target, thread, sender, onCancel, onConfirm }: 
           {sender.domain && (
             <RuleOption
               active={ruleType === "domain"}
-              label={`From anyone @${sender.domain}`}
+              label={
+                <>
+                  From anyone <strong>@{sender.domain}</strong>
+                </>
+              }
               count={countFor("domain", sender.domain)}
               warning={
                 isSharedMailboxDomain(sender.domain)
@@ -160,7 +169,15 @@ export const MoveRuleDialog = ({ target, thread, sender, onCancel, onConfirm }: 
           {recipientEmails.length > 0 && (
             <RuleOption
               active={ruleType === "recipient"}
-              label={recipientEmails.length === 1 ? `Sent to ${recipientEmails[0]}` : "Sent to"}
+              label={
+                recipientEmails.length === 1 ? (
+                  <>
+                    Sent to <strong>{recipientEmails[0]}</strong>
+                  </>
+                ) : (
+                  "Sent to"
+                )
+              }
               count={countFor("recipient", recipientValue)}
               onClick={() => setRuleType("recipient")}
             >
@@ -246,7 +263,7 @@ const RuleOption = ({
   children,
 }: {
   active: boolean;
-  label: string;
+  label: React.ReactNode;
   count: number;
   warning?: string;
   onClick: () => void;
@@ -261,8 +278,10 @@ const RuleOption = ({
       onClick={onClick}
     >
       <span className={s.radio} aria-hidden="true" />
-      <span className={s.optionLabel}>{label}</span>
-      <span className={s.optionCount}>{messageLabel(count)}</span>
+      <span className={s.optionText}>
+        <span className={s.optionLabel}>{label}</span>
+        <span className={s.optionCount}>{matchLabel(count)}</span>
+      </span>
     </button>
     {children}
     {warning && active && (
