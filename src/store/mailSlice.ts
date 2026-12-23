@@ -30,6 +30,7 @@ const removeWithUndo = (
   get: StoreGet,
   messageKeys: MessageKey[],
   kind: "trash" | "spam",
+  conversationCount?: number,
 ): void => {
   if (messageKeys.length === 0) return;
   flushDelta(set, get);
@@ -41,12 +42,13 @@ const removeWithUndo = (
     if (m) pending[key] = { kind, message: m };
     delete map[key];
   }
+  const count = conversationCount ?? messageKeys.length;
   const toastId = nextToastId();
   const toast: ToastRecord = {
     id: toastId,
     message: kind === "trash"
-      ? trashToastMessage(messageKeys.length)
-      : spamToastMessage(messageKeys.length),
+      ? trashToastMessage(count)
+      : spamToastMessage(count),
     undo: { messageKeys, kind },
   };
   const allToasts = [...get().toasts, toast];
@@ -77,7 +79,7 @@ export const mailSlice = (
     }
     send({ type: "pin", messageKey, pinned });
   },
-  doneThread: (messageKeys) => {
+  doneThread: (messageKeys, conversationCount) => {
     if (messageKeys.length === 0) return;
     flushDelta(set, get);
     const prev = get().messagesByKey;
@@ -95,7 +97,7 @@ export const mailSlice = (
     const toastId = nextToastId();
     const toast: ToastRecord = {
       id: toastId,
-      message: doneToastMessage(messageKeys.length),
+      message: doneToastMessage(conversationCount ?? messageKeys.length),
       undo: { messageKeys, kind: "done" },
     };
     const allToasts = [...get().toasts, toast];
@@ -154,8 +156,10 @@ export const mailSlice = (
     set({ messagesByKey: map, pendingOps: pending, snoozesByKey });
     for (const key of messageKeys) send({ type: "unsnooze", messageKey: key });
   },
-  trashThread: (messageKeys) => removeWithUndo(set, get, messageKeys, "trash"),
-  spamThread: (messageKeys) => removeWithUndo(set, get, messageKeys, "spam"),
+  trashThread: (messageKeys, conversationCount) =>
+    removeWithUndo(set, get, messageKeys, "trash", conversationCount),
+  spamThread: (messageKeys, conversationCount) =>
+    removeWithUndo(set, get, messageKeys, "spam", conversationCount),
   moveToInboxThread: (messageKeys) => {
     if (messageKeys.length === 0) return;
     flushDelta(set, get);

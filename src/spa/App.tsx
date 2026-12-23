@@ -215,12 +215,15 @@ export const App = () => {
 
   // Bulk sweeps never touch pinned threads — that's the point of pinning.
   const sectionDoneAll = (items: StreamItem[]) => {
-    const ids = items.flatMap((item) =>
-      threadsOfItem(item)
-        .filter((t) => !t.pinned)
-        .flatMap((t) => t.messages.filter((m) => m.origin === "inbox").map((m) => m.key)),
+    const targetThreads = items.flatMap((item) =>
+      threadsOfItem(item).filter(
+        (t) => !t.pinned && t.messages.some((m) => m.origin === "inbox"),
+      ),
     );
-    doneMessages(ids);
+    const ids = targetThreads.flatMap((t) =>
+      t.messages.filter((m) => m.origin === "inbox").map((m) => m.key),
+    );
+    doneMessages(ids, targetThreads.length);
   };
 
   const [expandedKey, setExpandedKey] = useState<string | null>(null);

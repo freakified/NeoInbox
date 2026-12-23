@@ -148,12 +148,12 @@ export interface MailStore {
   /** Load every cached message matching `query` into memory, however old. */
   searchMail: (query: string) => Promise<void>;
   pin: (messageKey: MessageKey, pinned: boolean) => void;
-  doneThread: (messageKeys: MessageKey[]) => void;
+  doneThread: (messageKeys: MessageKey[], conversationCount?: number) => void;
   snoozeThread: (messageKeys: MessageKey[], wakeAt: SnoozeWakeAt) => void;
   unsnoozeThread: (messageKeys: MessageKey[]) => void;
-  trashThread: (messageKeys: MessageKey[]) => void;
+  trashThread: (messageKeys: MessageKey[], conversationCount?: number) => void;
   /** Report spam: like trash, but into the account's Junk folder. */
-  spamThread: (messageKeys: MessageKey[]) => void;
+  spamThread: (messageKeys: MessageKey[], conversationCount?: number) => void;
   /** Restore done (archived) messages to their account's inbox. */
   moveToInboxThread: (messageKeys: MessageKey[]) => void;
   setRouteRule: (rule: RouteRuleRecord) => void;

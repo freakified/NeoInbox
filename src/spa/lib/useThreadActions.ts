@@ -76,7 +76,7 @@ export const useThreadActions = (thread: Thread): ThreadActions => {
         const next = !thread.pinned;
         for (const m of thread.messages) pin(m.key, next);
       },
-      done: () => doneMessages(inboxMessageKeys),
+      done: () => doneMessages(inboxMessageKeys, 1),
       snooze,
       snoozeDefault: () => {
         const presets = snoozePresets();
@@ -87,9 +87,9 @@ export const useThreadActions = (thread: Thread): ThreadActions => {
         unsnoozeThread(snoozedMessageKeys);
         notify("Moved back to inbox");
       },
-      trash: () => trashMessages(thread.messages.map((m) => m.key)),
+      trash: () => trashMessages(thread.messages.map((m) => m.key), 1),
       canReportSpam: inboxMessageKeys.length + doneMessageKeys.length > 0,
-      reportSpam: () => spamMessages([...inboxMessageKeys, ...doneMessageKeys]),
+      reportSpam: () => spamMessages([...inboxMessageKeys, ...doneMessageKeys], 1),
       moveToInbox: () => {
         moveToInboxThread(doneMessageKeys);
         notify("Moved back to inbox");

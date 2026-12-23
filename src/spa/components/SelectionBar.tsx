@@ -30,6 +30,7 @@ export const SelectionBar = ({
   const { doneMessages, trashMessages } = useBulkActions();
 
   const messages = threads.flatMap((t) => t.messages);
+  const inboxThreads = threads.filter((t) => t.messages.some((m) => m.origin === "inbox"));
   const inboxIds = messages.filter((m) => m.origin === "inbox").map((m) => m.key);
   const doneIds = messages.filter((m) => m.origin === "done").map((m) => m.key);
   const snoozedIds = messages.filter((m) => m.snoozed).map((m) => m.key);
@@ -116,7 +117,7 @@ export const SelectionBar = ({
           className={s.btn}
           title="Trash"
           aria-label="Trash"
-          onClick={act(() => trashMessages(messages.map((m) => m.key)))}
+          onClick={act(() => trashMessages(messages.map((m) => m.key), threads.length))}
         >
           <Icon name="delete" className={s.icon} />
         </button>
@@ -126,7 +127,7 @@ export const SelectionBar = ({
             className={s.btn}
             title="Done"
             aria-label="Done"
-            onClick={act(() => doneMessages(inboxIds))}
+            onClick={act(() => doneMessages(inboxIds, inboxThreads.length))}
           >
             <Icon name="check" className={s.icon} />
           </button>

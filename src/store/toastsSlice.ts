@@ -11,17 +11,17 @@ export const TOAST_LIMIT = 3;
 let toastSeq = 0;
 export const nextToastId = (): string => `t${++toastSeq}-${Date.now()}`;
 
-const messagesLabel = (count: number): string =>
-  count === 1 ? "Message" : `${count} messages`;
+const conversationsLabel = (count: number): string =>
+  count === 1 ? "Conversation" : `${count} conversations`;
 
 export const doneToastMessage = (count: number): string =>
-  `${messagesLabel(count)} marked as done`;
+  `${conversationsLabel(count)} marked as done`;
 
 export const trashToastMessage = (count: number): string =>
-  count === 1 ? "Moved to trash" : `${count} messages moved to trash`;
+  count === 1 ? "Moved to trash" : `${count} conversations moved to trash`;
 
 export const spamToastMessage = (count: number): string =>
-  count === 1 ? "Reported as spam" : `${count} messages reported as spam`;
+  count === 1 ? "Reported as spam" : `${count} conversations reported as spam`;
 
 export const undoTimers = new Map<string, ReturnType<typeof setTimeout>>();
 

@@ -81,7 +81,35 @@ describe("optimistic done", () => {
     // while the archive round-trip catches up.
     expect(store().messagesByKey["k1"]?.origin).toBe("done");
     expect(store().pendingOps["k1"]?.kind).toBe("done");
+    expect(store().toasts.at(-1)?.message).toBe("Conversation marked as done");
     expect(store().toasts.at(-1)?.undo).toEqual({ messageKeys: ["k1"], kind: "done" });
+  });
+
+  it("counts conversations rather than individual messages in action toasts", async () => {
+    await app.db.messages.bulkPut([
+      row({ n: 2, headerMessageId: "<m2@example.com>" }),
+      row({ n: 3, headerMessageId: "<m3@example.com>" }),
+    ]);
+    await store().init();
+    await settle();
+
+    store().doneThread(["k1", "k2"], 1);
+    expect(store().toasts.at(-1)?.message).toBe("Conversation marked as done");
+
+    store().doneThread(["k1", "k2", "k3"], 2);
+    expect(store().toasts.at(-1)?.message).toBe("2 conversations marked as done");
+
+    store().trashThread(["k1", "k2"], 1);
+    expect(store().toasts.at(-1)?.message).toBe("Moved to trash");
+
+    store().trashThread(["k1", "k2", "k3"], 2);
+    expect(store().toasts.at(-1)?.message).toBe("2 conversations moved to trash");
+
+    store().spamThread(["k1", "k2"], 1);
+    expect(store().toasts.at(-1)?.message).toBe("Reported as spam");
+
+    store().spamThread(["k1", "k2", "k3"], 2);
+    expect(store().toasts.at(-1)?.message).toBe("2 conversations reported as spam");
   });
 
   it("restores the original row when the background reports failure", async () => {

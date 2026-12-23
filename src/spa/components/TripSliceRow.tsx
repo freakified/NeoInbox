@@ -83,10 +83,11 @@ export const TripSliceRow = ({
 
   const handleDoneAll = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const ids = threads.flatMap((t) =>
+    const inboxThreads = threads.filter((t) => t.messages.some((m) => m.origin === "inbox"));
+    const ids = inboxThreads.flatMap((t) =>
       t.messages.filter((m) => m.origin === "inbox").map((m) => m.key),
     );
-    doneMessages(ids);
+    doneMessages(ids, inboxThreads.length);
   };
 
   // Everything in the trip archived (snoozed mail still counts as inbox): the
@@ -112,7 +113,7 @@ export const TripSliceRow = ({
   const handleTrashAll = (e: React.MouseEvent) => {
     e.stopPropagation();
     const ids = threads.flatMap((t) => t.messages.map((m) => m.key));
-    trashMessages(ids);
+    trashMessages(ids, threads.length);
   };
 
   const expandedIdx = activeOpenThreadId

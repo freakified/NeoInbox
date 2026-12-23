@@ -11,12 +11,13 @@ type BulkActionKind = "done" | "trash" | "spam";
 interface PendingBulkAction {
   kind: BulkActionKind;
   messageKeys: MessageKey[];
+  conversationCount: number;
 }
 
 interface BulkActionContextValue {
-  doneMessages: (messageKeys: MessageKey[]) => void;
-  trashMessages: (messageKeys: MessageKey[]) => void;
-  spamMessages: (messageKeys: MessageKey[]) => void;
+  doneMessages: (messageKeys: MessageKey[], conversationCount: number) => void;
+  trashMessages: (messageKeys: MessageKey[], conversationCount: number) => void;
+  spamMessages: (messageKeys: MessageKey[], conversationCount: number) => void;
 }
 
 const BulkActionContext = createContext<BulkActionContextValue | null>(null);
@@ -28,13 +29,13 @@ const ACTION_TEXT: Record<BulkActionKind, string> = {
 };
 
 const DIALOG_TITLE: Record<BulkActionKind, string> = {
-  done: "Mark messages as done?",
-  trash: "Move messages to trash?",
-  spam: "Report messages as spam?",
+  done: "Mark conversations as done?",
+  trash: "Move conversations to trash?",
+  spam: "Report conversations as spam?",
 };
 
-const dialogMessage = ({ kind, messageKeys }: PendingBulkAction): string =>
-  `${messageKeys.length} messages will be ${ACTION_TEXT[kind]}.`;
+const dialogMessage = ({ kind, conversationCount }: PendingBulkAction): string =>
+  `${conversationCount} conversations will be ${ACTION_TEXT[kind]}.`;
 
 export const BulkActionProvider = ({ children }: { children: React.ReactNode }) => {
   const doneThread = useMailStore((st) => st.doneThread);
@@ -43,19 +44,19 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
   const [pending, setPending] = useState<PendingBulkAction | null>(null);
 
   const runAction = useCallback(
-    ({ kind, messageKeys }: PendingBulkAction) => {
-      if (kind === "done") doneThread(messageKeys);
-      else if (kind === "spam") spamThread(messageKeys);
-      else trashThread(messageKeys);
+    ({ kind, messageKeys, conversationCount }: PendingBulkAction) => {
+      if (kind === "done") doneThread(messageKeys, conversationCount);
+      else if (kind === "spam") spamThread(messageKeys, conversationCount);
+      else trashThread(messageKeys, conversationCount);
     },
     [doneThread, spamThread, trashThread],
   );
 
   const requestAction = useCallback(
-    (kind: BulkActionKind, messageKeys: MessageKey[]) => {
+    (kind: BulkActionKind, messageKeys: MessageKey[], conversationCount: number) => {
       if (messageKeys.length === 0) return;
-      const action = { kind, messageKeys };
-      if (messageKeys.length >= CONFIRM_THRESHOLD) setPending(action);
+      const action = { kind, messageKeys, conversationCount };
+      if (conversationCount >= CONFIRM_THRESHOLD) setPending(action);
       else runAction(action);
     },
     [runAction],
@@ -63,9 +64,12 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
 
   const value = useMemo<BulkActionContextValue>(
     () => ({
-      doneMessages: (messageKeys) => requestAction("done", messageKeys),
-      trashMessages: (messageKeys) => requestAction("trash", messageKeys),
-      spamMessages: (messageKeys) => requestAction("spam", messageKeys),
+      doneMessages: (messageKeys, conversationCount) =>
+        requestAction("done", messageKeys, conversationCount),
+      trashMessages: (messageKeys, conversationCount) =>
+        requestAction("trash", messageKeys, conversationCount),
+      spamMessages: (messageKeys, conversationCount) =>
+        requestAction("spam", messageKeys, conversationCount),
     }),
     [requestAction],
   );

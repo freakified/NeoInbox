@@ -118,19 +118,20 @@ export const BundleSliceRow = ({
   const id = useId();
   const bodyId = `${id}-body`;
 
-  const inboxKeys = threads.flatMap((t) =>
+  const inboxThreads = threads.filter((t) => t.messages.some((m) => m.origin === "inbox"));
+  const inboxKeys = inboxThreads.flatMap((t) =>
     t.messages.filter((m) => m.origin === "inbox").map((m) => m.key),
   );
   const allKeys = threads.flatMap((t) => t.messages.map((m) => m.key));
 
   const handleDoneAll = (e: React.MouseEvent) => {
     e.stopPropagation();
-    doneMessages(inboxKeys);
+    doneMessages(inboxKeys, inboxThreads.length);
   };
 
   const handleTrashAll = (e: React.MouseEvent) => {
     e.stopPropagation();
-    trashMessages(allKeys);
+    trashMessages(allKeys, threads.length);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -144,8 +145,8 @@ export const BundleSliceRow = ({
       action();
     };
 
-    if (e.key === "e") run(inboxKeys.length > 0, () => doneMessages(inboxKeys));
-    else if (e.key === "#") run(allKeys.length > 0, () => trashMessages(allKeys));
+    if (e.key === "e") run(inboxKeys.length > 0, () => doneMessages(inboxKeys, inboxThreads.length));
+    else if (e.key === "#") run(allKeys.length > 0, () => trashMessages(allKeys, threads.length));
   };
 
   return (
