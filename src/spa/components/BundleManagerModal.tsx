@@ -17,8 +17,8 @@ import {
   type SelectedPane,
   type BundleFormState,
   BUNDLE_CATEGORIES,
+  DEFAULT_CUSTOM_BUNDLE_COLOR,
   EXCLUSIONS,
-  PRESET_COLORS,
   newCustomBundleRecord,
   paneKey,
 } from "./settings/bundleForm";
@@ -459,7 +459,7 @@ export const BundleManagerModal = ({
                 <Icon
                   name="label"
                   className={s.navIcon}
-                  style={{ color: bundleForegroundColor(PRESET_COLORS[0]!, theme) }}
+                  style={{ color: bundleForegroundColor(DEFAULT_CUSTOM_BUNDLE_COLOR, theme) }}
                 />
                 <input
                   ref={newBundleInputRef}
@@ -548,6 +548,7 @@ export const BundleManagerModal = ({
                 ) : form ? (
                   <CustomBundleEditor
                     form={form}
+                    savedName={selectedCustom?.name ?? form.name}
                     thread={thread}
                     ruleType={ruleType}
                     ruleValue={ruleValue}

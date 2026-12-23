@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   getBundleBehavior,
   type BundleBehavior,
@@ -11,12 +12,15 @@ import type { BuiltinCategory, Category, RouteRuleRecord, Thread } from "../../.
 import { useBundleBehaviors, useMailStore, useRouteRules } from "../../../store/mailStore";
 import { bundleForegroundColor } from "../../lib/bundleColors";
 import { useResolvedTheme } from "../../lib/themePrefs";
+import { useAnchoredMenu } from "../../lib/useAnchoredMenu";
+import { useMenuFocus } from "../../lib/useMenuFocus";
 import { Icon } from "../Icon";
 import s from "../BundleManagerModal.module.css";
 import {
   type RuleType,
   type BundleFormState,
   PRESET_COLORS,
+  presetColorName,
   CUSTOM_BUNDLE_ICON_GROUPS,
   CUSTOM_BUNDLE_ICONS,
   EXCLUSIONS,
@@ -202,17 +206,17 @@ export const ThreadRouteSummary = ({
 
   const precedence =
     matches.length > 1
-      ? ` ${matches.length} rules match; the most specific applies.`
+      ? `This messaged matched ${matches.length} rules, but only the most specific was applied.`
       : "";
   const text = winner
     ? stale
       ? predatesRule
-        ? `This message matches rule “${winner.value}” for ${targetName(winner.target)}, which was added after it arrived.${precedence}`
-        : `This message matches rule “${winner.value}” for ${targetName(winner.target)}, but it hasn't been applied yet.${precedence}`
-      : `This message matched rule “${winner.value}” for ${targetName(winner.target)}.${precedence}`
+        ? `This message was routed to this bundle because it matched the rule “${winner.value}” for ${targetName(winner.target)}, which was added after it arrived.${precedence}`
+        : `This message was routed to this bundle because it matched the rule “${winner.value}” for ${targetName(winner.target)}, but it hasn't been applied yet.${precedence}`
+      : `This message matched the rule “${winner.value}” for ${targetName(winner.target)}.${precedence}`
     : liveCategory
-      ? "This message matched built-in rules."
-      : "This message didn't match any rules.";
+      ? "This message was routed to this bundle because it matched built-in rules."
+      : "This message was not routed to any bundle because it didn't match any rules.";
   return (
     <div className={s.threadSummary}>
       <Icon name="info" className={s.threadSummaryIcon} />
@@ -384,7 +388,7 @@ export const BuiltinBundleEditor = ({
         <h4 className={s.sectionTitle}>Automatically add messages</h4>
         {rules.length === 0 ? (
           <p className={s.emptyText}>
-            {category === "personal" ? "No rules yet." : "No rules yet (Built-in detection still applies)"}
+            No custom rules created yet.
           </p>
         ) : (
           <div className={s.ruleList}>
@@ -417,8 +421,253 @@ export const BuiltinBundleEditor = ({
   );
 };
 
+const BundleAppearancePicker = ({
+  bundleId,
+  color,
+  icon,
+  onColorChange,
+  onIconChange,
+}: {
+  bundleId: string;
+  color: string;
+  icon: string;
+  onColorChange: (color: string) => void;
+  onIconChange: (icon: string) => void;
+}) => {
+  const theme = useResolvedTheme();
+  const [open, setOpen] = useState(false);
+  const [iconQuery, setIconQuery] = useState("");
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const iconPickerRef = useRef<HTMLDivElement>(null);
+  const popoverId = useId();
+
+  useEffect(() => {
+    setOpen(false);
+    setIconQuery("");
+  }, [bundleId]);
+
+  const normalizedIconQuery = iconQuery.trim().toLowerCase();
+  const iconGroups = useMemo(() => {
+    const groups = CUSTOM_BUNDLE_ICON_GROUPS.map((group) => ({
+      ...group,
+      icons: group.icons.filter((name) => {
+        if (!normalizedIconQuery) return true;
+        const searchable = `${group.label} ${name.replaceAll("_", " ")}`.toLowerCase();
+        return searchable.includes(normalizedIconQuery);
+      }),
+    })).filter((group) => group.icons.length > 0);
+
+    if (!CUSTOM_BUNDLE_ICONS.includes(icon) && icon.includes(normalizedIconQuery)) {
+      return [{ label: "Selected", icons: [icon] }, ...groups];
+    }
+    return groups;
+  }, [icon, normalizedIconQuery]);
+
+  const flatIcons = useMemo(
+    () => iconGroups.flatMap((group) => group.icons),
+    [iconGroups],
+  );
+  const activeColorIndex = Math.max(0, PRESET_COLORS.indexOf(color));
+  const activeIconIndex = Math.max(0, flatIcons.indexOf(icon));
+
+  const menuStyle = useAnchoredMenu(open, triggerRef, popoverRef, iconQuery, "left");
+  const focusProps = useMenuFocus({
+    open,
+    onClose: () => setOpen(false),
+    triggerRef,
+    menuRef: popoverRef,
+    dialog: true,
+  });
+
+  // Close when clicking outside the popover or its trigger (including non-focusable areas).
+  useEffect(() => {
+    if (!open) return;
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (popoverRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    return () => document.removeEventListener("mousedown", onMouseDown);
+  }, [open]);
+
+  const onColorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const swatches = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+    );
+    const current = swatches.indexOf(document.activeElement as HTMLButtonElement);
+    if (current === -1) return;
+    let next: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (current + 1) % swatches.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (current - 1 + swatches.length) % swatches.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = swatches.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const targetColor = PRESET_COLORS[next];
+    if (targetColor) onColorChange(targetColor);
+    swatches[next]?.focus();
+  };
+
+  const onIconGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const container = iconPickerRef.current;
+    if (!container) return;
+    const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>("button[data-icon]"));
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (current === -1) return;
+
+    const currentBtn = buttons[current]!;
+    const grid = currentBtn.parentElement;
+    const cols = grid ? Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").length) : 1;
+
+    let next: number | null = null;
+    if (e.key === "ArrowRight") next = Math.min(buttons.length - 1, current + 1);
+    else if (e.key === "ArrowLeft") next = Math.max(0, current - 1);
+    else if (e.key === "ArrowDown") next = Math.min(buttons.length - 1, current + cols);
+    else if (e.key === "ArrowUp") next = Math.max(0, current - cols);
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = buttons.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    buttons[next]?.focus();
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={clsx(s.appearanceTrigger, open && s.appearanceTriggerOpen)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? popoverId : undefined}
+        aria-label="Change bundle icon and color"
+        title="Change icon and color"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon
+          name={icon}
+          className={s.editorIcon}
+          style={{ color: bundleForegroundColor(color, theme) }}
+        />
+        <Icon name="arrow_drop_down" className={s.appearanceCaret} />
+      </button>
+
+      {open &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            id={popoverId}
+            role="dialog"
+            aria-label="Bundle icon and color"
+            className={s.appearanceFlyout}
+            style={menuStyle}
+            onClick={(e) => e.stopPropagation()}
+            {...focusProps}
+          >
+            <div className={s.appearanceSection}>
+              <div className={s.appearanceLabel}>Color</div>
+              <div
+                className={s.colorGrid}
+                role="radiogroup"
+                aria-label="Bundle color"
+                onKeyDown={onColorKeyDown}
+              >
+                {PRESET_COLORS.map((swatch, idx) => {
+                  const selected = color === swatch;
+                  const name = presetColorName(swatch);
+                  return (
+                    <button
+                      key={swatch}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={name}
+                      tabIndex={idx === activeColorIndex ? 0 : -1}
+                      className={clsx(s.colorSwatch, selected && s.colorSwatchActive)}
+                      style={{ backgroundColor: bundleForegroundColor(swatch, theme) }}
+                      onClick={() => onColorChange(swatch)}
+                      title={name}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className={s.appearanceDivider} />
+
+            <div className={s.appearanceSection}>
+              <div className={s.appearanceLabel}>Icon</div>
+              <input
+                type="search"
+                className={clsx(s.input, s.iconSearch)}
+                value={iconQuery}
+                placeholder="Search icons"
+                aria-label="Search icons"
+                onChange={(e) => setIconQuery(e.target.value)}
+              />
+              <div
+                ref={iconPickerRef}
+                className={s.iconPicker}
+                onKeyDown={onIconGridKeyDown}
+              >
+                {iconGroups.length === 0 ? (
+                  <p className={s.emptyText}>No matching icons.</p>
+                ) : (
+                  (() => {
+                    let flatIdx = 0;
+                    return iconGroups.map((group) => (
+                      <div key={group.label} className={s.iconGroup}>
+                        <div className={s.iconGroupLabel}>{group.label}</div>
+                        <div className={s.iconGrid}>
+                          {group.icons.map((name) => {
+                            const idx = flatIdx++;
+                            const selected = icon === name;
+                            return (
+                              <button
+                                key={`${group.label}:${name}`}
+                                type="button"
+                                data-icon={name}
+                                tabIndex={idx === activeIconIndex ? 0 : -1}
+                                aria-pressed={selected}
+                                className={clsx(s.iconOption, selected && s.iconOptionActive)}
+                                onClick={() => onIconChange(name)}
+                                title={name.replaceAll("_", " ")}
+                                aria-label={`Use ${name.replaceAll("_", " ")} icon`}
+                              >
+                                <Icon
+                                  name={name}
+                                  className={s.iconOptionIcon}
+                                  style={{
+                                    color: selected
+                                      ? bundleForegroundColor(color, theme)
+                                      : undefined,
+                                  }}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ));
+                  })()
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+};
+
 export const CustomBundleEditor = ({
   form,
+  savedName,
   thread,
   ruleType,
   ruleValue,
@@ -434,6 +683,7 @@ export const CustomBundleEditor = ({
   conflict,
 }: {
   form: BundleFormState;
+  savedName: string;
   thread?: Thread;
   ruleType: RuleType;
   ruleValue: string;
@@ -448,115 +698,50 @@ export const CustomBundleEditor = ({
   onDelete: () => void;
   conflict?: string;
 }) => {
-  const theme = useResolvedTheme();
   const routeRules = useRouteRules();
   const deleteRouteRule = useMailStore((st) => st.deleteRouteRule);
   const savedRules = routeRules.filter((r) => r.target === form.id);
-  const [iconQuery, setIconQuery] = useState("");
-  const normalizedIconQuery = iconQuery.trim().toLowerCase();
-  const iconGroups = useMemo(() => {
-    const groups = CUSTOM_BUNDLE_ICON_GROUPS.map((group) => ({
-      ...group,
-      icons: group.icons.filter((icon) => {
-        if (!normalizedIconQuery) return true;
-        const searchable = `${group.label} ${icon.replaceAll("_", " ")}`.toLowerCase();
-        return searchable.includes(normalizedIconQuery);
-      }),
-    })).filter((group) => group.icons.length > 0);
-
-    if (!CUSTOM_BUNDLE_ICONS.includes(form.icon) && form.icon.includes(normalizedIconQuery)) {
-      return [{ label: "Selected", icons: [form.icon] }, ...groups];
-    }
-    return groups;
-  }, [form.icon, normalizedIconQuery]);
+  const revertingNameRef = useRef(false);
 
   return (
     <div className={s.editor}>
       <div className={s.editorHeader}>
-        <Icon
-          name={form.icon}
-          className={s.editorIcon}
-          style={{ color: bundleForegroundColor(form.color, theme) }}
+        <BundleAppearancePicker
+          bundleId={form.id}
+          color={form.color}
+          icon={form.icon}
+          onColorChange={(color) => onFormChange({ color })}
+          onIconChange={(icon) => onFormChange({ icon })}
         />
-        <div>
-          <h3 className={s.editorTitle}>{form.name.trim() || "Custom bundle"}</h3>
-        </div>
-      </div>
-
-      <section className={s.section}>
-        <label className={s.label}>Bundle name</label>
         <input
           type="text"
-          className={s.input}
+          className={s.editorTitleInput}
           value={form.name}
-          placeholder="My Bundle"
+          placeholder="Bundle name"
+          aria-label="Bundle name"
           onChange={(e) => onFormChange({ name: e.target.value })}
-          onBlur={onNameCommit}
-          onKeyDown={(e) => e.key === "Enter" && onNameCommit()}
+          onBlur={() => {
+            if (revertingNameRef.current) {
+              revertingNameRef.current = false;
+              return;
+            }
+            onNameCommit();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onNameCommit();
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              revertingNameRef.current = true;
+              onFormChange({ name: savedName });
+              e.currentTarget.blur();
+            }
+          }}
         />
-      </section>
-
-      <section className={s.twoColumn}>
-        <div>
-          <label className={s.label}>Color</label>
-          <div className={s.colorGrid}>
-            {PRESET_COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                className={clsx(s.colorSwatch, form.color === color && s.colorSwatchActive)}
-                style={{ backgroundColor: bundleForegroundColor(color, theme) }}
-                onClick={() => onFormChange({ color })}
-                title={color}
-              />
-            ))}
-          </div>
-        </div>
-        <div>
-          <label className={s.label}>Icon</label>
-          <input
-            type="search"
-            className={clsx(s.input, s.iconSearch)}
-            value={iconQuery}
-            placeholder="Search icons"
-            onChange={(e) => setIconQuery(e.target.value)}
-          />
-          <div className={s.iconPicker}>
-            {iconGroups.length === 0 ? (
-              <p className={s.emptyText}>No matching icons.</p>
-            ) : (
-              iconGroups.map((group) => (
-                <div key={group.label} className={s.iconGroup}>
-                  <div className={s.iconGroupLabel}>{group.label}</div>
-                  <div className={s.iconGrid}>
-                    {group.icons.map((icon) => (
-                      <button
-                        key={icon}
-                        type="button"
-                        className={clsx(s.iconOption, form.icon === icon && s.iconOptionActive)}
-                        onClick={() => onFormChange({ icon })}
-                        title={icon}
-                        aria-label={`Use ${icon.replaceAll("_", " ")} icon`}
-                      >
-                        <Icon
-                          name={icon}
-                          className={s.iconOptionIcon}
-                          style={{
-                            color:
-                              form.icon === icon
-                                ? bundleForegroundColor(form.color, theme)
-                                : undefined,
-                          }}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </section>
+      </div>
 
       <section className={s.section}>
         <h4 className={s.sectionTitle}>Automatically add messages</h4>

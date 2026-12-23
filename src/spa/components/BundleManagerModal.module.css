@@ -230,6 +230,106 @@
   font-weight: 500;
 }
 
+.editorTitleInput {
+  min-width: 0;
+  flex: 1;
+  max-width: 360px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px 0 3px;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-md-on-surface);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  outline: none;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.editorTitleInput:hover {
+  border-bottom-color: var(--color-md-field-underline);
+}
+
+.editorTitleInput:focus {
+  border-bottom-color: var(--color-md-primary);
+  box-shadow: 0 1px 0 var(--color-md-primary);
+}
+
+.editorTitleInput::placeholder {
+  color: var(--color-md-secondary-text);
+  font-weight: 400;
+}
+
+.appearanceTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -6px -4px -6px -8px;
+  padding: 6px 4px 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.appearanceTrigger:hover {
+  background: var(--color-md-hover);
+}
+
+.appearanceTriggerOpen {
+  background: var(--color-md-hover);
+  border-color: var(--color-md-divider);
+}
+
+.appearanceTrigger:focus-visible {
+  outline: 2px solid var(--color-md-primary);
+  outline-offset: 2px;
+}
+
+.appearanceCaret {
+  font-size: 18px;
+  color: var(--color-md-secondary-text);
+}
+
+.appearanceFlyout {
+  position: fixed;
+  z-index: 1100;
+  width: min(336px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 12px 14px 14px;
+  border-radius: 2px;
+  background: var(--color-md-surface-elevated);
+  box-shadow: var(--shadow-elevation-4);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.appearanceSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.appearanceLabel {
+  color: var(--color-md-secondary-text);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+.appearanceDivider {
+  height: 1px;
+  margin: 0 -14px;
+  background: var(--color-md-divider);
+}
+
 .editorDesc {
   margin: 3px 0 0;
   color: var(--color-md-secondary-text);
@@ -325,26 +425,25 @@
   cursor: default;
 }
 
-.twoColumn {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 22px;
-}
-
 .colorGrid {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 8px;
   /* Room for the active swatch's ring, which sits outside the swatch. */
-  padding: 6px 4px 4px;
+  padding: 4px;
 }
 
 .colorSwatch {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border: 2px solid transparent;
   border-radius: 9999px;
   cursor: pointer;
+}
+
+.colorSwatch:focus-visible {
+  outline: 2px solid var(--color-md-primary);
+  outline-offset: 3px;
 }
 
 .colorSwatchActive {
@@ -353,11 +452,11 @@
 
 .iconSearch {
   width: 100%;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .iconPicker {
-  max-height: 220px;
+  max-height: 240px;
   overflow-y: auto;
   padding-right: 4px;
 }

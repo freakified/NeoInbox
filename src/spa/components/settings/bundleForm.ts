@@ -1,6 +1,7 @@
 import { CATEGORIES } from "../../../shared/categories";
 import { normalizeRuleValue } from "../../../shared/routeRules";
 import type { BuiltinCategory, CustomBundleRecord, RouteRuleRecord, RouteRuleType } from "../../../shared/types";
+import { findMd1Hue, MD1 } from "../../lib/md1Palette";
 
 export type RuleType = RouteRuleType;
 export type SelectedBundle = { kind: "builtin"; id: BuiltinCategory } | { kind: "custom"; id: string };
@@ -32,11 +33,35 @@ export const BUNDLE_CATEGORIES = Object.entries(CATEGORIES)
 /** How settings presents "personal": rules there keep mail out of bundles. */
 export const EXCLUSIONS = { name: "Unbundled", icon: "inbox" };
 
-export const PRESET_COLORS = [
-  "#4285F4", "#34A853", "#FBBC04", "#EA4335",
-  "#FF6D01", "#9C27B0", "#00BCD4", "#795548", "#174EA6",
-  "#607D8B", "#E91E63", "#009688", "#673AB7",
+/**
+ * 18 official MD1 hues in spec order (excluding plain Grey so the picker forms
+ * two even rows of 9). Uses 500 by default and steps down to 600/700 for hues
+ * whose 500 swatch is too pale on white surfaces.
+ */
+export const PRESET_COLORS: readonly string[] = [
+  MD1.red[500],
+  MD1.pink[500],
+  MD1.purple[500],
+  MD1.deepPurple[500],
+  MD1.indigo[500],
+  MD1.blue[500],
+  MD1.lightBlue[500],
+  MD1.cyan[500],
+  MD1.teal[500],
+  MD1.green[500],
+  MD1.lightGreen[600],
+  MD1.lime[700],
+  MD1.yellow[700],
+  MD1.amber[600],
+  MD1.orange[600],
+  MD1.deepOrange[500],
+  MD1.brown[500],
+  MD1.blueGrey[500],
 ];
+
+export const DEFAULT_CUSTOM_BUNDLE_COLOR: string = MD1.blue[500];
+
+export const presetColorName = (hex: string): string => findMd1Hue(hex)?.name ?? hex;
 
 export const CUSTOM_BUNDLE_ICON_GROUPS = [
   {
@@ -236,7 +261,7 @@ export const rulePreview = (type: RuleType, value: string): string => {
 export const newCustomBundleRecord = (name: string, order: number): CustomBundleRecord => ({
   id: crypto.randomUUID(),
   name: name.trim(),
-  color: PRESET_COLORS[0]!,
+  color: DEFAULT_CUSTOM_BUNDLE_COLOR,
   icon: "label",
   order,
 });

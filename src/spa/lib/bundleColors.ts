@@ -1,3 +1,4 @@
+import { findMd1Hue } from "./md1Palette";
 import type { ResolvedTheme } from "./themePrefs";
 
 /**
@@ -147,6 +148,17 @@ export const bundleForegroundColor = (color: string, theme: ResolvedTheme): stri
   const mapped = DARK_FG_MAP[norm];
   if (mapped) return mapped;
 
+  // Prefer an official MD1 300 or 200 shade from the same hue when it clears AA.
+  const hue = findMd1Hue(norm);
+  if (hue) {
+    for (const shade of [300, 200] as const) {
+      const candidate = parseHex(hue[shade]);
+      if (candidate && contrastRatio(relativeLuminance(...candidate), DARK_CARD_LUMINANCE) >= MIN_AA_CONTRAST) {
+        return hue[shade];
+      }
+    }
+  }
+
   const rgb = parseHex(norm)!;
   if (contrastRatio(relativeLuminance(...rgb), DARK_CARD_LUMINANCE) >= MIN_AA_CONTRAST) {
     return norm;
@@ -181,6 +193,17 @@ export const headerBackgroundColor = (color: string, theme: ResolvedTheme): stri
   if (!norm) return color;
   const mapped = DARK_HEADER_MAP[norm];
   if (mapped) return mapped;
+
+  // Prefer an official MD1 700/800/900 shade from the same hue when it clears AA against white.
+  const hue = findMd1Hue(norm);
+  if (hue) {
+    for (const shade of [700, 800, 900] as const) {
+      const candidate = parseHex(hue[shade]);
+      if (candidate && contrastRatio(relativeLuminance(...candidate), 1) >= MIN_AA_CONTRAST) {
+        return hue[shade];
+      }
+    }
+  }
 
   const rgb = parseHex(norm)!;
   const [h, s, l0] = rgbToHsl(...rgb);

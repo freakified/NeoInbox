@@ -17,6 +17,7 @@ export const useAnchoredMenu = (
   triggerRef: RefObject<HTMLElement | null>,
   menuRef: RefObject<HTMLElement | null>,
   layoutKey?: unknown,
+  align: "right" | "left" = "right",
 ): React.CSSProperties => {
   const [style, setStyle] = useState<React.CSSProperties>({});
 
@@ -26,7 +27,6 @@ export const useAnchoredMenu = (
       const rect = triggerRef.current?.getBoundingClientRect();
       const menu = menuRef.current;
       if (!rect || !menu) return;
-      const right = window.innerWidth - rect.right;
       // scrollHeight is the natural height even while maxHeight caps the box.
       const height = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
       const below = window.innerHeight - rect.bottom - GAP - MARGIN;
@@ -37,7 +37,13 @@ export const useAnchoredMenu = (
         : height <= above ? rect.top - GAP - height
         // Neither side fits: cover the trigger rather than scroll a short menu.
         : Math.max(MARGIN, window.innerHeight - MARGIN - height);
-      setStyle({ top, right, maxHeight: fit, overflowY: "auto" });
+      if (align === "left") {
+        const left = Math.max(MARGIN, Math.min(rect.left, window.innerWidth - MARGIN - menu.offsetWidth));
+        setStyle({ top, left, maxHeight: fit, overflowY: "auto" });
+      } else {
+        const right = window.innerWidth - rect.right;
+        setStyle({ top, right, maxHeight: fit, overflowY: "auto" });
+      }
     };
     update();
     const observer = new ResizeObserver(update);
@@ -49,7 +55,7 @@ export const useAnchoredMenu = (
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [open, triggerRef, menuRef, layoutKey]);
+  }, [open, triggerRef, menuRef, layoutKey, align]);
 
   return style;
 };
