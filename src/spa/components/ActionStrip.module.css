@@ -1,9 +1,11 @@
 .strip {
   position: absolute;
   /* Last button centred 24px from the card edge, under the section's sweep
-     icons and in line with a pinned row's pin. */
+     icons and in line with a pinned row's pin. Anchored to the header line
+     (8px row padding + half the 36px avatar) so tall rows with cards or
+     attachments don't pull the strip down over their body. */
   right: 6px;
-  top: 50%;
+  top: 26px;
   transform: translateY(-50%);
   display: flex;
   align-items: center;

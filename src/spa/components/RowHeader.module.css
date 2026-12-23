@@ -97,6 +97,8 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  /* Clears the 36px avatar and the hover action strip above it. */
+  margin-top: 6px;
 }
 
 .date {
