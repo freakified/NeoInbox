@@ -201,7 +201,11 @@ const DraftCard = ({
   }, [draft, edited]);
 
   const value = edited ?? saved;
-  const to = [...(value?.to ?? draft.recipients), ...(value?.cc ?? draft.ccList)]
+  const to = [
+    ...(value?.to ?? draft.recipients),
+    ...(value?.cc ?? draft.ccList),
+    ...(value?.bcc ?? draft.bccList),
+  ]
     .map((raw) => senderName(raw) || raw)
     .join(", ");
   // Look like the composer it opens into, which shows the sending identity.
@@ -312,7 +316,7 @@ export const InlineReply = ({
   const start = async (kind: ReplyKind) => {
     const value = getUnsent(thread)?.value ?? emptyComposerValue();
     if (kind === "forward") {
-      update({ kind, value: { ...value, to: [], cc: [] } });
+      update({ kind, value: { ...value, to: [], cc: [], bcc: [] } });
       return;
     }
     // Show the composer right away; Reply-To (when there is one) lands a beat later.
@@ -372,6 +376,7 @@ export const InlineReply = ({
         identityId,
         to: state.value.to,
         cc: state.value.cc,
+        bcc: state.value.bcc,
         ...body,
       },
       send,
@@ -388,6 +393,7 @@ export const InlineReply = ({
               : "Me",
             to: state.value.to,
             cc: state.value.cc,
+            bcc: state.value.bcc,
             ...body,
           },
       send

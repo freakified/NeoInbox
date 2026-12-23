@@ -20,6 +20,7 @@ export interface ComposerValue {
   identityId?: string;
   to: string[];
   cc: string[];
+  bcc: string[];
   subject: string;
   /** The message as plain text, kept in step with `html`. */
   text: string;
@@ -32,6 +33,7 @@ export interface ComposerValue {
 export const emptyComposerValue = (): ComposerValue => ({
   to: [],
   cc: [],
+  bcc: [],
   subject: "",
   text: "",
   html: "",
@@ -257,7 +259,8 @@ export const ComposerForm = ({
   onCollapse?: () => void;
 }) => {
   const [showCc, setShowCc] = useState(value.cc.length > 0);
-  const [moreFields, setMoreFields] = useState(value.cc.length > 0);
+  const [showBcc, setShowBcc] = useState(value.bcc.length > 0);
+  const [moreFields, setMoreFields] = useState(value.cc.length > 0 || value.bcc.length > 0);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const attachments = value.attachments ?? [];
@@ -265,8 +268,9 @@ export const ComposerForm = ({
     if (files?.length) onChange({ ...value, attachments: [...attachments, ...files] });
   };
   const [fieldsOpen, setFieldsOpen] = useState(!compactAddresses);
-  /** Cc was opened by hand (not prefilled), so it should take the cursor. */
+  /** Cc/Bcc was opened by hand (not prefilled), so it should take the cursor. */
   const [ccRequested, setCcRequested] = useState(false);
+  const [bccRequested, setBccRequested] = useState(false);
   const textRef = useRef<HTMLDivElement>(null);
   const [linking, setLinking] = useState(false);
   const linkRange = useRef<Range | null>(null);
@@ -277,12 +281,16 @@ export const ComposerForm = ({
       : pickIdentity(identities, identityContext)?.id) ?? value.identityId;
   const identity = identities.find((i) => i.id === identityId);
   const fromName = identity?.name || identity?.email || "Me";
-  const hasRecipients = value.to.length + value.cc.length > 0;
+  const hasRecipients = value.to.length + value.cc.length + value.bcc.length > 0;
   const showFields = fieldsOpen || !hasRecipients;
 
   useEffect(() => {
     if (value.cc.length) setShowCc(true);
   }, [value.cc.length]);
+
+  useEffect(() => {
+    if (value.bcc.length) setShowBcc(true);
+  }, [value.bcc.length]);
 
   useEffect(() => {
     const el = textRef.current;
@@ -315,9 +323,10 @@ export const ComposerForm = ({
     </label>
   );
   const ccRow = foldAddresses ? moreFields || value.cc.length > 0 : showCc;
+  const bccRow = foldAddresses ? moreFields || value.bcc.length > 0 : showBcc;
 
   const fields = (
-    <div className={clsx(s.fields, foldAddresses && !ccRow && !moreFields && s.fieldsSolo)}>
+    <div className={clsx(s.fields, foldAddresses && !ccRow && !bccRow && !moreFields && s.fieldsSolo)}>
       {!foldAddresses && fromField}
       <div className={s.recipients}>
         <RecipientField
@@ -334,28 +343,52 @@ export const ComposerForm = ({
             autoFocus={ccRequested}
           />
         )}
+        {bccRow && (
+          <RecipientField
+            label="Bcc"
+            value={value.bcc}
+            onChange={(bcc) => onChange({ ...value, bcc })}
+            autoFocus={bccRequested}
+          />
+        )}
         {foldAddresses ? (
           <button
             type="button"
             className={s.foldToggle}
             aria-expanded={moreFields}
-            title={moreFields ? "Fewer fields" : "Cc and From"}
+            title={moreFields ? "Fewer fields" : "Cc, Bcc and From"}
             onClick={() => setMoreFields((open) => !open)}
           >
             <Icon name={moreFields ? "expand_less" : "expand_more"} className={s.iconBtnIcon} />
           </button>
         ) : (
-          !showCc && (
-            <button
-              type="button"
-              className={s.ccToggle}
-              onClick={() => {
-                setShowCc(true);
-                setCcRequested(true);
-              }}
-            >
-              Cc
-            </button>
+          (!showCc || !showBcc) && (
+            <div className={s.ccToggles}>
+              {!showCc && (
+                <button
+                  type="button"
+                  className={s.ccToggle}
+                  onClick={() => {
+                    setShowCc(true);
+                    setCcRequested(true);
+                  }}
+                >
+                  Cc
+                </button>
+              )}
+              {!showBcc && (
+                <button
+                  type="button"
+                  className={s.ccToggle}
+                  onClick={() => {
+                    setShowBcc(true);
+                    setBccRequested(true);
+                  }}
+                >
+                  Bcc
+                </button>
+              )}
+            </div>
           )
         )}
       </div>
@@ -373,6 +406,7 @@ export const ComposerForm = ({
       <span className={s.summaryFrom}>{fromName}</span>
       <AddressSummary label="to" addresses={value.to} />
       <AddressSummary label="cc" addresses={value.cc} />
+      <AddressSummary label="bcc" addresses={value.bcc} />
       <Icon name="unfold_more" className={s.summaryExpand} />
     </button>
   );

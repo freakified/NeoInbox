@@ -7,6 +7,8 @@ import { senderName } from "../lib/avatar";
 import { bundleForegroundColor } from "../lib/bundleColors";
 import { countNewThreads, getBundleSeenAt, markBundleSeen, useBundleSeenAt } from "../lib/bundleSeen";
 import { groupByBucket } from "../lib/dateBucket";
+import { overlayIsOpen } from "../lib/overlays";
+import { keepFocusAfterRowRemoval } from "../lib/rowNavigation";
 import { useResolvedTheme } from "../lib/themePrefs";
 import { focusToggleAfterChange } from "../lib/toggleFocus";
 import { useBulkActions } from "./BulkActionConfirm";
@@ -116,18 +118,34 @@ export const BundleSliceRow = ({
   const id = useId();
   const bodyId = `${id}-body`;
 
+  const inboxKeys = threads.flatMap((t) =>
+    t.messages.filter((m) => m.origin === "inbox").map((m) => m.key),
+  );
+  const allKeys = threads.flatMap((t) => t.messages.map((m) => m.key));
+
   const handleDoneAll = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const ids = threads.flatMap((t) =>
-      t.messages.filter((m) => m.origin === "inbox").map((m) => m.key),
-    );
-    doneMessages(ids);
+    doneMessages(inboxKeys);
   };
 
   const handleTrashAll = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const ids = threads.flatMap((t) => t.messages.map((m) => m.key));
-    trashMessages(ids);
+    trashMessages(allKeys);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (overlayIsOpen()) return;
+
+    const run = (enabled: boolean, action: () => void) => {
+      if (!enabled) return;
+      e.preventDefault();
+      keepFocusAfterRowRemoval();
+      action();
+    };
+
+    if (e.key === "e") run(inboxKeys.length > 0, () => doneMessages(inboxKeys));
+    else if (e.key === "#") run(allKeys.length > 0, () => trashMessages(allKeys));
   };
 
   return (
@@ -191,13 +209,14 @@ export const BundleSliceRow = ({
             senderNames.join(", "),
           ].filter(Boolean).join(", ")}
           onClick={toggleBundle}
+          onKeyDown={onKeyDown}
           expanded={false}
           toggleKey={bundleKey}
         />
       )}
 
       {isOpen && (
-        <div className={s.openHeader}>
+        <div className={s.openHeader} onKeyDown={onKeyDown}>
           <h3 className={s.bundleHeading}>
             <button
               type="button"

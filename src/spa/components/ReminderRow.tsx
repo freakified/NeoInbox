@@ -3,7 +3,9 @@ import { useState } from "react";
 import type { ReminderRecord } from "../../shared/types";
 import { useMailStore } from "../../store/mailStore";
 import { formatTimeAgo } from "../lib/dateBucket";
-import { formatSnoozeDue, formatSnoozeToastTime } from "../lib/snoozePresets";
+import { overlayIsOpen } from "../lib/overlays";
+import { keepFocusAfterRowRemoval } from "../lib/rowNavigation";
+import { formatSnoozeDue, formatSnoozeToastTime, snoozePresets } from "../lib/snoozePresets";
 import strip from "./ActionStrip.module.css";
 import { Highlight } from "./Highlight";
 import { Icon } from "./Icon";
@@ -27,7 +29,9 @@ const ReminderActionStrip = ({ reminder }: { reminder: ReminderRecord }) => {
   return (
     <div className={strip.strip} onClick={(e) => e.stopPropagation()}>
       <button
-        title={reminder.pinned ? "Unpin" : "Pin"}
+        title={reminder.pinned ? "Unpin (p)" : "Pin (p)"}
+        aria-label={reminder.pinned ? "Unpin" : "Pin"}
+        aria-keyshortcuts="p"
         onClick={(e) => {
           e.stopPropagation();
           setReminderPinned(reminder.id, !reminder.pinned);
@@ -61,7 +65,9 @@ const ReminderActionStrip = ({ reminder }: { reminder: ReminderRecord }) => {
         </button>
       )}
       <button
-        title="Delete"
+        title="Delete (#)"
+        aria-label="Delete"
+        aria-keyshortcuts="#"
         onClick={(e) => {
           e.stopPropagation();
           deleteReminder(reminder.id);
@@ -72,7 +78,9 @@ const ReminderActionStrip = ({ reminder }: { reminder: ReminderRecord }) => {
       </button>
       {active ? (
         <button
-          title="Done"
+          title="Done (e)"
+          aria-label="Done"
+          aria-keyshortcuts="e"
           onClick={(e) => {
             e.stopPropagation();
             doneReminder(reminder.id);
@@ -99,6 +107,37 @@ const ReminderActionStrip = ({ reminder }: { reminder: ReminderRecord }) => {
 
 export const ReminderRow = ({ reminder }: { reminder: ReminderRecord }) => {
   const [editing, setEditing] = useState(false);
+  const setReminderPinned = useMailStore((st) => st.setReminderPinned);
+  const snoozeReminder = useMailStore((st) => st.snoozeReminder);
+  const doneReminder = useMailStore((st) => st.doneReminder);
+  const deleteReminder = useMailStore((st) => st.deleteReminder);
+  const notify = useMailStore((st) => st.notify);
+  const active = reminder.status === "active";
+  const snoozed = reminder.snoozeWakeAt !== undefined;
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (overlayIsOpen()) return;
+
+    const run = (enabled: boolean, action: () => void, removesRow = true) => {
+      if (!enabled) return;
+      e.preventDefault();
+      if (removesRow) keepFocusAfterRowRemoval();
+      action();
+    };
+
+    if (e.key === "e") run(active, () => doneReminder(reminder.id));
+    else if (e.key === "s") {
+      run(active && !snoozed, () => {
+        const presets = snoozePresets();
+        const tomorrow = presets.find((p) => p.label === "Tomorrow") ?? presets[0];
+        if (!tomorrow) return;
+        snoozeReminder(reminder.id, tomorrow.wakeAt);
+        notify(`Snoozed until ${formatSnoozeToastTime(tomorrow.wakeAt)}`);
+      });
+    } else if (e.key === "p") run(true, () => setReminderPinned(reminder.id, !reminder.pinned), false);
+    else if (e.key === "#") run(true, () => deleteReminder(reminder.id));
+  };
 
   const baseDate = reminder.snoozeWakeAt !== undefined ? (
     <span className={s.snoozeDue}>
@@ -143,6 +182,7 @@ export const ReminderRow = ({ reminder }: { reminder: ReminderRecord }) => {
           ].filter(Boolean).join(", ") || undefined
         }
         onClick={() => setEditing(true)}
+        onKeyDown={onKeyDown}
         actionStrip={<ReminderActionStrip reminder={reminder} />}
       />
       {editing && (

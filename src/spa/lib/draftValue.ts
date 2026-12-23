@@ -69,6 +69,7 @@ const load = async (m: RawMessage): Promise<ComposerValue | null> => {
     identityId: full.headers?.["x-identity-key"]?.[0],
     to: [...m.recipients],
     cc: [...m.ccList],
+    bcc: [...m.bccList],
     subject: m.subject,
     ...draftBody(extractHtmlBody(full), findPlain(full)),
   };

@@ -39,6 +39,7 @@ export const PendingMessage = ({ reply }: { reply: PendingReply }) => {
               </span>
               <AddressList label="to" recipients={displayAddressList(reply.to)} />
               <AddressList label="cc" recipients={displayAddressList(reply.cc)} />
+              <AddressList label="bcc" recipients={displayAddressList(reply.bcc)} />
             </span>
             <span className={ms.date} title={formatFullDate(reply.date)}>
               {formatDate(reply.date)}

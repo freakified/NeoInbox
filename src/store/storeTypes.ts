@@ -57,6 +57,7 @@ export interface PendingReply {
   author: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   text: string;
   html?: string;
   date: number;

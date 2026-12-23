@@ -90,6 +90,7 @@ export const ComposePanel = ({
         identityId,
         to: value.to,
         cc: value.cc,
+        bcc: value.bcc,
         subject: value.subject,
         ...composerBody(value),
       },

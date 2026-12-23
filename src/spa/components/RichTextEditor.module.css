@@ -73,40 +73,9 @@
   color: var(--color-md-secondary-text);
 }
 
-.linkField {
-  flex: 1;
-  min-width: 0;
+.linkDialogFields {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 4px;
-}
-
-.linkInput {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  border-bottom: 1px solid var(--color-md-primary);
-  outline: none;
-  background: transparent;
-  font: inherit;
-  font-size: 14px;
-  padding: 4px 0;
-  color: var(--color-md-on-surface);
-}
-
-.applyBtn {
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  padding: 6px 10px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-md-primary-dark);
-  cursor: pointer;
-}
-
-.applyBtn:hover {
-  background: var(--color-md-accent-tint);
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
 }

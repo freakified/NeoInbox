@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { clsx } from "clsx";
 import { escapeHtml, htmlToPlainText, isRichTextBlank } from "../lib/richText";
 import { Icon } from "./Icon";
+import dialog from "./NewTripDialog.module.css";
 import s from "./RichTextEditor.module.css";
 
 /**
@@ -172,11 +174,10 @@ export const FormatBar = ({
   editorRef: RefObject<HTMLDivElement | null>;
   linking: boolean;
   onLinkingChange: (open: boolean) => void;
-  /** Where the selection was when the link field opened. */
+  /** Where the selection was when the link dialog opened. */
   savedRange: RefObject<Range | null>;
 }) => {
   const [active, setActive] = useState<Active>({});
-  const [url, setUrl] = useState("");
 
   useEffect(() => {
     const refresh = () => {
@@ -197,10 +198,6 @@ export const FormatBar = ({
     };
   }, [editorRef]);
 
-  useEffect(() => {
-    if (linking) setUrl("");
-  }, [linking]);
-
   const restoreSelection = () => {
     const editor = editorRef.current;
     editor?.focus();
@@ -212,16 +209,21 @@ export const FormatBar = ({
     }
   };
 
-  const applyLink = () => {
-    const href = normalizeUrl(url);
+  const applyLink = (rawUrl: string, rawText: string) => {
+    const trimmedUrl = rawUrl.trim();
+    const initialText = savedRange.current?.toString() ?? "";
     onLinkingChange(false);
     restoreSelection();
-    if (!url.trim()) return;
-    if (window.getSelection()?.isCollapsed) {
+    if (!trimmedUrl) return;
+    const href = normalizeUrl(trimmedUrl);
+    const trimmedText = rawText.trim();
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || (trimmedText && trimmedText !== initialText)) {
+      const label = trimmedText || trimmedUrl;
       document.execCommand(
         "insertHTML",
         false,
-        `<a href="${escapeHtml(href)}">${escapeHtml(url.trim())}</a>`,
+        `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`,
       );
     } else {
       document.execCommand("createLink", false, href);
@@ -233,113 +235,197 @@ export const FormatBar = ({
     restoreSelection();
   };
 
-  if (linking) {
-    return (
-      <div className={s.linkField}>
-        <Icon name="link" className={s.icon} />
-        <input
-          className={s.linkInput}
-          autoFocus
-          placeholder="Paste or type a link"
-          aria-label="Link address"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              applyLink();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
-              cancelLink();
-            }
-          }}
-          onBlur={() => onLinkingChange(false)}
-        />
-        <button
-          type="button"
-          className={s.applyBtn}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={applyLink}
-        >
-          Apply
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className={s.bar} role="toolbar" aria-label="Formatting">
-      {COMMANDS.map(({ command, icon, label }) => (
+    <>
+      <div className={s.bar} role="toolbar" aria-label="Formatting">
+        {COMMANDS.map(({ command, icon, label }) => (
+          <button
+            key={command}
+            type="button"
+            className={clsx(s.btn, active[command] && s.btnActive)}
+            title={label}
+            aria-label={label}
+            aria-pressed={!!active[command]}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              if (!selectionIn(editorRef.current)) editorRef.current?.focus();
+              document.execCommand(command);
+            }}
+          >
+            <Icon name={icon} className={s.icon} />
+          </button>
+        ))}
         <button
-          key={command}
           type="button"
-          className={clsx(s.btn, active[command] && s.btnActive)}
-          title={label}
-          aria-label={label}
-          aria-pressed={!!active[command]}
+          className={clsx(s.btn, active.quote && s.btnActive)}
+          title="Quote"
+          aria-label="Quote"
+          aria-pressed={!!active.quote}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             if (!selectionIn(editorRef.current)) editorRef.current?.focus();
-            document.execCommand(command);
+            if (blockquoteAt(editorRef.current)) {
+              document.execCommand("outdent");
+            } else {
+              document.execCommand("formatBlock", false, "blockquote");
+            }
           }}
         >
-          <Icon name={icon} className={s.icon} />
+          <Icon name="format_quote" className={s.icon} />
         </button>
-      ))}
-      <button
-        type="button"
-        className={clsx(s.btn, active.quote && s.btnActive)}
-        title="Quote"
-        aria-label="Quote"
-        aria-pressed={!!active.quote}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          if (!selectionIn(editorRef.current)) editorRef.current?.focus();
-          if (blockquoteAt(editorRef.current)) {
-            document.execCommand("outdent");
-          } else {
-            document.execCommand("formatBlock", false, "blockquote");
+        <button
+          type="button"
+          className={clsx(s.btn, active.link && s.btnActive)}
+          title={active.link ? "Remove link" : `Link (${MOD}K)`}
+          aria-label={active.link ? "Remove link" : "Link"}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            const a = linkAt(editorRef.current);
+            if (a) {
+              // Select the whole link so unlink takes all of it, not one character.
+              const range = document.createRange();
+              range.selectNodeContents(a);
+              const sel = window.getSelection();
+              sel?.removeAllRanges();
+              sel?.addRange(range);
+              document.execCommand("unlink");
+              return;
+            }
+            savedRange.current = captureSelection(editorRef.current);
+            onLinkingChange(true);
+          }}
+        >
+          <Icon name={active.link ? "link_off" : "link"} className={s.icon} />
+        </button>
+        <button
+          type="button"
+          className={s.btn}
+          title="Clear formatting"
+          aria-label="Clear formatting"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => document.execCommand("removeFormat")}
+        >
+          <Icon name="format_clear" className={s.icon} />
+        </button>
+      </div>
+      {linking && (
+        <LinkDialog
+          initialText={savedRange.current?.toString() ?? ""}
+          onApply={applyLink}
+          onCancel={cancelLink}
+        />
+      )}
+    </>
+  );
+};
+
+const LinkDialog = ({
+  initialText,
+  onApply,
+  onCancel,
+}: {
+  initialText: string;
+  onApply: (url: string, text: string) => void;
+  onCancel: () => void;
+}) => {
+  const titleId = useId();
+  const [text, setText] = useState(initialText);
+  const [url, setUrl] = useState("");
+
+  const submit = () => {
+    if (!url.trim()) return;
+    onApply(url, text);
+  };
+
+  return createPortal(
+    <div
+      className={dialog.overlay}
+      onClick={(e) => {
+        e.stopPropagation();
+        onCancel();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      <div
+        className={dialog.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          // Keep Ctrl/⌘+Enter from bubbling to the composer and sending early.
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            e.stopPropagation();
+            submit();
           }
         }}
       >
-        <Icon name="format_quote" className={s.icon} />
-      </button>
-      <button
-        type="button"
-        className={clsx(s.btn, active.link && s.btnActive)}
-        title={active.link ? "Remove link" : `Link (${MOD}K)`}
-        aria-label={active.link ? "Remove link" : "Link"}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          const a = linkAt(editorRef.current);
-          if (a) {
-            // Select the whole link so unlink takes all of it, not one character.
-            const range = document.createRange();
-            range.selectNodeContents(a);
-            const sel = window.getSelection();
-            sel?.removeAllRanges();
-            sel?.addRange(range);
-            document.execCommand("unlink");
-            return;
-          }
-          savedRange.current = captureSelection(editorRef.current);
-          onLinkingChange(true);
-        }}
-      >
-        <Icon name={active.link ? "link_off" : "link"} className={s.icon} />
-      </button>
-      <button
-        type="button"
-        className={s.btn}
-        title="Clear formatting"
-        aria-label="Clear formatting"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => document.execCommand("removeFormat")}
-      >
-        <Icon name="format_clear" className={s.icon} />
-      </button>
-    </div>
+        <button type="button" className={dialog.closeBtn} onClick={onCancel} aria-label="Close">
+          <Icon name="close" className={dialog.closeIcon} />
+        </button>
+        <h2 id={titleId} className={dialog.title}>
+          Insert link
+        </h2>
+        <div className={s.linkDialogFields}>
+          <label className={dialog.field}>
+            <span className={dialog.label}>Text to display</span>
+            <input
+              type="text"
+              className={dialog.nameInput}
+              placeholder="Optional"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  submit();
+                }
+              }}
+            />
+          </label>
+          <label className={dialog.field}>
+            <span className={dialog.label}>Link to</span>
+            <input
+              type="text"
+              autoFocus
+              className={dialog.nameInput}
+              placeholder="https://www.example.com"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  submit();
+                }
+              }}
+            />
+          </label>
+        </div>
+        <div className={dialog.actions}>
+          <button type="button" className={dialog.actionBtn} onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={dialog.primaryBtn}
+            disabled={!url.trim()}
+            onClick={submit}
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 };
 

@@ -22,6 +22,7 @@ export interface ComposeDraft {
   identityId?: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   /** Only used for new mail; replies, forwards and drafts keep their subject. */
   subject?: string;
   /** What the user typed, as plain text (for plain-text compose). */

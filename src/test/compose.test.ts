@@ -81,7 +81,14 @@ describe("inline compose", () => {
   it("leaves the window open, without sending, when finishing in Thunderbird", async () => {
     const app = await open();
     app.store().composeMessage(
-      { kind: "new", to: ["bob@example.com"], cc: [], subject: "Hi", text: "Draft" },
+      {
+        kind: "new",
+        to: ["bob@example.com"],
+        cc: [],
+        bcc: ["secret@example.com"],
+        subject: "Hi",
+        text: "Draft",
+      },
       false,
     );
     await waitFor(() => app.mail.calls.compose.length === 1);
@@ -89,7 +96,7 @@ describe("inline compose", () => {
 
     expect(app.mail.calls.compose[0]).toMatchObject({
       kind: "new",
-      args: [{ to: ["bob@example.com"], cc: [], subject: "Hi" }],
+      args: [{ to: ["bob@example.com"], cc: [], bcc: ["secret@example.com"], subject: "Hi" }],
     });
     expect(app.mail.calls.sent).toEqual([]);
     expect(app.mail.calls.focusedWindows).toEqual([]);

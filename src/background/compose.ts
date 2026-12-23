@@ -23,6 +23,7 @@ import { db } from "../store/db";
 
 const begin = async (draft: ComposeDraft): Promise<messenger.tabs.Tab> => {
   const details: messenger.compose.ComposeDetails = { to: draft.to, cc: draft.cc };
+  if (draft.bcc) details.bcc = draft.bcc;
   if (draft.identityId) details.identityId = draft.identityId;
   if (draft.kind === "new") {
     return messenger.compose.beginNew({ ...details, subject: draft.subject ?? "" });

@@ -147,7 +147,7 @@
   align-items: center;
   gap: 8px;
   min-height: 36px;
-  padding: 4px 36px 4px 0;
+  padding: 4px 68px 4px 0;
   border-bottom: 1px solid var(--color-md-divider);
   cursor: text;
 }
@@ -218,10 +218,16 @@
   color: var(--color-md-on-surface);
 }
 
-.ccToggle {
+.ccToggles {
   position: absolute;
   right: 0;
   top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ccToggle {
   border: none;
   background: transparent;
   font-size: 13px;
