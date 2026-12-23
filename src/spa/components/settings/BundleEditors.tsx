@@ -6,7 +6,7 @@ import {
   type BundleSchedule,
 } from "../../../shared/bundleBehavior";
 import { CATEGORIES } from "../../../shared/categories";
-import { normalizeRuleValue, ruleTypeLabel } from "../../../shared/routeRules";
+import { normalizeRuleValue } from "../../../shared/routeRules";
 import type { BuiltinCategory, Category, RouteRuleRecord, Thread } from "../../../shared/types";
 import { useBundleBehaviors, useMailStore, useRouteRules } from "../../../store/mailStore";
 import { bundleForegroundColor } from "../../lib/bundleColors";
@@ -24,6 +24,14 @@ import {
   type RuleBadge,
   threadBadge,
 } from "./bundleForm";
+
+const RULE_FILTER_LABEL: Record<RuleType, string> = {
+  domain: "Sender domain is",
+  email: "Sender email is",
+  sender_name: "Sender name contains",
+  recipient: "Recipient email is",
+  subject_keyword: "Subject contains",
+};
 
 const RuleComposer = ({
   ruleType,
@@ -49,11 +57,11 @@ const RuleComposer = ({
   <div className={s.ruleComposer}>
     {thread && (
       <div className={s.ruleChoices}>
-        <RuleChoice active={ruleType === "domain"} disabled={!threadDefaults.domain} label="Sender domain" onClick={() => onRuleTypeChange("domain")} />
-        <RuleChoice active={ruleType === "email"} disabled={!threadDefaults.email} label="Sender" onClick={() => onRuleTypeChange("email")} />
-        <RuleChoice active={ruleType === "sender_name"} disabled={!threadDefaults.sender_name} label="Sender name" onClick={() => onRuleTypeChange("sender_name")} />
-        <RuleChoice active={ruleType === "recipient"} disabled={!threadDefaults.recipient} label="To address" onClick={() => onRuleTypeChange("recipient")} />
-        <RuleChoice active={ruleType === "subject_keyword"} disabled={!threadDefaults.subject_keyword} label="Subject contains" onClick={() => onRuleTypeChange("subject_keyword")} />
+        <RuleChoice active={ruleType === "domain"} disabled={!threadDefaults.domain} label={RULE_FILTER_LABEL.domain} onClick={() => onRuleTypeChange("domain")} />
+        <RuleChoice active={ruleType === "email"} disabled={!threadDefaults.email} label={RULE_FILTER_LABEL.email} onClick={() => onRuleTypeChange("email")} />
+        <RuleChoice active={ruleType === "sender_name"} disabled={!threadDefaults.sender_name} label={RULE_FILTER_LABEL.sender_name} onClick={() => onRuleTypeChange("sender_name")} />
+        <RuleChoice active={ruleType === "recipient"} disabled={!threadDefaults.recipient} label={RULE_FILTER_LABEL.recipient} onClick={() => onRuleTypeChange("recipient")} />
+        <RuleChoice active={ruleType === "subject_keyword"} disabled={!threadDefaults.subject_keyword} label={RULE_FILTER_LABEL.subject_keyword} onClick={() => onRuleTypeChange("subject_keyword")} />
       </div>
     )}
     {conflict && (
@@ -62,18 +70,18 @@ const RuleComposer = ({
         <span>{conflict}</span>
       </div>
     )}
-    <div className={s.ruleInputRow}>
+    <div className={clsx(s.ruleInputRow, thread && s.ruleInputRowSingle)}>
       {!thread && (
         <select
           value={ruleType}
           onChange={(e) => onRuleTypeChange(e.target.value as RuleType)}
           className={s.select}
         >
-          <option value="domain">Domain</option>
-          <option value="email">Email address</option>
-          <option value="sender_name">Sender name contains</option>
-          <option value="recipient">To address</option>
-          <option value="subject_keyword">Subject contains</option>
+          <option value="domain">{RULE_FILTER_LABEL.domain}</option>
+          <option value="email">{RULE_FILTER_LABEL.email}</option>
+          <option value="sender_name">{RULE_FILTER_LABEL.sender_name}</option>
+          <option value="recipient">{RULE_FILTER_LABEL.recipient}</option>
+          <option value="subject_keyword">{RULE_FILTER_LABEL.subject_keyword}</option>
         </select>
       )}
       <input
@@ -92,16 +100,16 @@ const RuleComposer = ({
           }
         }}
       />
-      <div className={s.ruleInputActions}>
-        <button type="button" className={s.primaryBtn} disabled={!normalizeRuleValue(ruleType, ruleValue)} onClick={onAddRule}>
-          Add
+    </div>
+    <div className={s.ruleInputActions}>
+      <button type="button" className={s.primaryBtn} disabled={!normalizeRuleValue(ruleType, ruleValue)} onClick={onAddRule}>
+        Add
+      </button>
+      {onCancel && (
+        <button type="button" className={s.textBtn} onClick={onCancel}>
+          Cancel
         </button>
-        {onCancel && (
-          <button type="button" className={s.textBtn} onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-      </div>
+      )}
     </div>
   </div>
 );
@@ -137,7 +145,7 @@ const CollapsibleRuleComposer = ({
     return (
       <div className={s.addRuleTriggerRow}>
         <button type="button" className={s.primaryBtn} onClick={() => setOpen(true)}>
-          Add rule
+          Add
         </button>
       </div>
     );
@@ -194,20 +202,20 @@ export const ThreadRouteSummary = ({
 
   const precedence =
     matches.length > 1
-      ? ` ${matches.length} rules match; the most specific wins.`
+      ? ` ${matches.length} rules match; the most specific applies.`
       : "";
   const text = winner
     ? stale
       ? predatesRule
-        ? `Rule “${winner.value}” routes this to ${targetName(winner.target)}, but the thread predates it.${precedence}`
-        : `Rule “${winner.value}” routes this to ${targetName(winner.target)}, but hasn't been applied yet.${precedence}`
-      : `Rule “${winner.value}” routes this to ${targetName(winner.target)}.${precedence}`
+        ? `This message matches rule “${winner.value}” for ${targetName(winner.target)}, which was added after it arrived.${precedence}`
+        : `This message matches rule “${winner.value}” for ${targetName(winner.target)}, but it hasn't been applied yet.${precedence}`
+      : `This message matched rule “${winner.value}” for ${targetName(winner.target)}.${precedence}`
     : liveCategory
-      ? `Built-in detection put this in ${targetName(liveCategory)}. Rules override it.`
-      : "No rules match this thread.";
+      ? "This message matched built-in rules."
+      : "This message didn't match any rules.";
   return (
     <div className={s.threadSummary}>
-      <Icon name="alt_route" className={s.threadSummaryIcon} />
+      <Icon name="info" className={s.threadSummaryIcon} />
       <span>{text}</span>
       {stale && (
         <button
@@ -373,7 +381,7 @@ export const BuiltinBundleEditor = ({
       {settings}
 
       <section className={s.section}>
-        <h4 className={s.sectionTitle}>Rules</h4>
+        <h4 className={s.sectionTitle}>Automatically add messages</h4>
         {rules.length === 0 ? (
           <p className={s.emptyText}>
             {category === "personal" ? "No rules yet." : "No rules yet (Built-in detection still applies)"}
@@ -551,7 +559,7 @@ export const CustomBundleEditor = ({
       </section>
 
       <section className={s.section}>
-        <h4 className={s.sectionTitle}>Rules</h4>
+        <h4 className={s.sectionTitle}>Automatically add messages</h4>
         {savedRules.length === 0 ? (
           <p className={s.emptyText}>No rules yet.</p>
         ) : (
@@ -608,7 +616,7 @@ const RuleRow = ({
   }, [highlighted]);
   return (
     <div ref={rowRef} className={clsx(s.ruleRow, highlighted && s.ruleRowHighlight)}>
-      <span className={s.ruleType}>{ruleTypeLabel[rule.type]}</span>
+      <span className={s.ruleType}>{RULE_FILTER_LABEL[rule.type]}</span>
       <span className={s.ruleValue}>{rule.value}</span>
       {badge === "wins" && (
         <span
@@ -626,8 +634,8 @@ const RuleRow = ({
           Outranked
         </span>
       )}
-      <button type="button" className={s.ruleRemove} onClick={onRemove} title="Remove rule">
-        <Icon name="delete" className={clsx(s.ruleRemoveIcon, s.ruleDeleteIcon)} />
+      <button type="button" className={s.ruleRemove} onClick={onRemove} title="Remove rule" aria-label="Remove rule">
+        <Icon name="close" className={s.ruleRemoveIcon} />
       </button>
     </div>
   );

@@ -483,15 +483,17 @@ export const BundleManagerModal = ({
                 />
               </div>
             )}
-            <button
-              type="button"
-              className={clsx(s.bundleNavItem, paneKey(selected) === "builtin:personal" && s.bundleNavItemActive)}
-              onClick={() => choose({ kind: "builtin", id: "personal" })}
-            >
-              <Icon name={EXCLUSIONS.icon} className={s.navIcon} />
-              <span className={s.navName}>{EXCLUSIONS.name}</span>
-              {exclusionCount > 0 && <span className={s.navCount}>{exclusionCount}</span>}
-            </button>
+            {(exclusionCount > 0 || paneKey(selected) === "builtin:personal") && (
+              <button
+                type="button"
+                className={clsx(s.bundleNavItem, paneKey(selected) === "builtin:personal" && s.bundleNavItemActive)}
+                onClick={() => choose({ kind: "builtin", id: "personal" })}
+              >
+                <Icon name={EXCLUSIONS.icon} className={s.navIcon} />
+                <span className={s.navName}>{EXCLUSIONS.name}</span>
+                {exclusionCount > 0 && <span className={s.navCount}>{exclusionCount}</span>}
+              </button>
+            )}
 
             <div className={s.sideDivider} />
             <button
