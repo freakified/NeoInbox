@@ -7,6 +7,7 @@ import { suggestRuleType } from "../../shared/ruleSuggestion";
 import { parseRecipientEmails, parseSender } from "../../shared/senders";
 import type { BuiltinCategory, Category, Thread } from "../../shared/types";
 import { useCustomBundles, useMailStore, useRouteRules } from "../../store/mailStore";
+import { useAccounts } from "../lib/accounts";
 import { bundleForegroundColor } from "../lib/bundleColors";
 import { useResolvedTheme } from "../lib/themePrefs";
 import { Icon } from "./Icon";
@@ -22,6 +23,7 @@ import {
   newCustomBundleRecord,
   paneKey,
 } from "./settings/bundleForm";
+import { AccountsSettings } from "./settings/AccountsSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { AdvancedSettings } from "./settings/AdvancedSettings";
 import { ArchiveSettings } from "./settings/ArchiveSettings";
@@ -46,11 +48,12 @@ export const BundleManagerModal = ({
   initialPane,
 }: {
   onClose: () => void;
-  initialPane?: "general" | "privacy" | "translation" | "advanced" | "archive" | "trips";
+  initialPane?: "general" | "accounts" | "privacy" | "translation" | "advanced" | "archive" | "trips";
   thread?: Thread;
   initialCategory?: Category | null;
   highlightRuleId?: string;
 }) => {
+  const accounts = useAccounts();
   const customBundles = useCustomBundles();
   const routeRules = useRouteRules();
   const setRouteRule = useMailStore((st) => st.setRouteRule);
@@ -373,6 +376,16 @@ export const BundleManagerModal = ({
               <Icon name="settings" className={s.navIcon} />
               <span className={s.navName}>General</span>
             </button>
+            {accounts.length > 1 && (
+              <button
+                type="button"
+                className={clsx(s.bundleNavItem, paneKey(selected) === "accounts" && s.bundleNavItemActive)}
+                onClick={() => choose({ kind: "accounts" })}
+              >
+                <Icon name="account_circle" className={s.navIcon} />
+                <span className={s.navName}>Accounts</span>
+              </button>
+            )}
             <button
               type="button"
               className={clsx(s.bundleNavItem, paneKey(selected) === "privacy" && s.bundleNavItemActive)}
@@ -388,14 +401,6 @@ export const BundleManagerModal = ({
             >
               <Icon name="translate" className={s.navIcon} />
               <span className={s.navName}>Translation</span>
-            </button>
-            <button
-              type="button"
-              className={clsx(s.bundleNavItem, paneKey(selected) === "archive" && s.bundleNavItemActive)}
-              onClick={() => choose({ kind: "archive" })}
-            >
-              <Icon name="archive" className={s.navIcon} />
-              <span className={s.navName}>Older mail</span>
             </button>
 
             <div className={s.sideSectionLabel}>
@@ -524,6 +529,14 @@ export const BundleManagerModal = ({
             <div className={s.sideDivider} />
             <button
               type="button"
+              className={clsx(s.bundleNavItem, paneKey(selected) === "archive" && s.bundleNavItemActive)}
+              onClick={() => choose({ kind: "archive" })}
+            >
+              <Icon name="archive" className={s.navIcon} />
+              <span className={s.navName}>Older mail</span>
+            </button>
+            <button
+              type="button"
               className={clsx(s.bundleNavItem, paneKey(selected) === "advanced" && s.bundleNavItemActive)}
               onClick={() => choose({ kind: "advanced" })}
             >
@@ -535,6 +548,8 @@ export const BundleManagerModal = ({
           <main className={s.content}>
             {selected.kind === "general" ? (
               <GeneralSettings />
+            ) : selected.kind === "accounts" ? (
+              <AccountsSettings accounts={accounts} />
             ) : selected.kind === "advanced" ? (
               <AdvancedSettings />
             ) : selected.kind === "privacy" ? (

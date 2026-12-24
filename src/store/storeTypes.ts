@@ -83,7 +83,7 @@ export interface ToastRecord {
  */
 export interface BundleSettingsRequest {
   /** Open on one of the non-bundle panes instead. */
-  pane?: "general" | "privacy" | "translation" | "advanced" | "archive" | "trips";
+  pane?: "general" | "accounts" | "privacy" | "translation" | "advanced" | "archive" | "trips";
   category?: Category | null;
   thread?: Thread;
   highlightRuleId?: string;

@@ -7,6 +7,7 @@ export type RuleType = RouteRuleType;
 export type SelectedBundle = { kind: "builtin"; id: BuiltinCategory } | { kind: "custom"; id: string };
 export type SelectedPane =
   | { kind: "general" }
+  | { kind: "accounts" }
   | { kind: "advanced" }
   | { kind: "privacy" }
   | { kind: "translation" }
@@ -270,6 +271,7 @@ export const bundleKey = (selected: SelectedBundle): string => `${selected.kind}
 
 export const paneKey = (selected: SelectedPane): string =>
   selected.kind === "general" ||
+  selected.kind === "accounts" ||
   selected.kind === "advanced" ||
   selected.kind === "privacy" ||
   selected.kind === "translation" ||

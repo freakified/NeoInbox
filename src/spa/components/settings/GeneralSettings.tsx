@@ -1,13 +1,5 @@
 import { clsx } from "clsx";
-import { useEffect, useState } from "react";
-import {
-  effectiveDefaultAccount,
-  getDefaultAccount,
-  getUnifiedInbox,
-  setDefaultAccount,
-  setUnifiedInbox,
-} from "../../lib/accountPrefs";
-import { listAccounts, useAccounts } from "../../lib/accounts";
+import { useState } from "react";
 import {
   getThemePreference,
   setThemePreference,
@@ -20,7 +12,6 @@ import {
   type UndoSendSeconds,
 } from "../../lib/undoSendPrefs";
 import { Icon } from "../Icon";
-import { type AccountSettings, DefaultAccountSection } from "./DefaultAccountSettings";
 import { OpenModeSection } from "./OpenModeSettings";
 import s from "../BundleManagerModal.module.css";
 
@@ -31,23 +22,6 @@ const THEME_MODES: { value: ThemePreference; label: string; hint: string }[] = [
 ];
 
 export const GeneralSettings = () => {
-  const accounts = useAccounts();
-  const [account, setAccount] = useState<AccountSettings | null>(null);
-
-  // Waits for the accounts, so the default is resolved against them.
-  useEffect(() => {
-    void listAccounts().then((accountList) => {
-      const unified = getUnifiedInbox();
-      setAccount({ unified, defaultAccount: effectiveDefaultAccount(accountList, getDefaultAccount(), unified) });
-    });
-  }, []);
-
-  const changeAccount = (next: AccountSettings) => {
-    setUnifiedInbox(next.unified);
-    setDefaultAccount(next.defaultAccount);
-    setAccount(next);
-  };
-
   const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
 
   const changeTheme = (next: ThemePreference) => {
@@ -110,9 +84,6 @@ export const GeneralSettings = () => {
           </select>
         </label>
       </section>
-      {account && accounts.length > 1 && (
-        <DefaultAccountSection accounts={accounts} value={account} onChange={changeAccount} />
-      )}
     </div>
   );
 };
