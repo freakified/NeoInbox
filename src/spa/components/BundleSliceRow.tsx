@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { clsx } from "clsx";
-import type { Category, Thread } from "../../shared/types";
+import type { Category, SnoozeWakeAt, Thread } from "../../shared/types";
 import { getCategoryMeta } from "../../shared/categories";
 import { useCustomBundles, useMailStore } from "../../store/mailStore";
 import { senderName } from "../lib/avatar";
@@ -9,8 +10,12 @@ import { countNewThreads, getBundleSeenAt, markBundleSeen, useBundleSeenAt } fro
 import { groupByBucket } from "../lib/dateBucket";
 import { overlayIsOpen } from "../lib/overlays";
 import { keepFocusAfterRowRemoval } from "../lib/rowNavigation";
+import { useSelectionActive } from "../lib/selection";
+import { formatSnoozeToastTime } from "../lib/snoozePresets";
 import { useResolvedTheme } from "../lib/themePrefs";
 import { focusToggleAfterChange } from "../lib/toggleFocus";
+import { useAnchoredMenu } from "../lib/useAnchoredMenu";
+import { useMenuFocus } from "../lib/useMenuFocus";
 import { useBulkActions } from "./BulkActionConfirm";
 import { Icon } from "./Icon";
 import { MessageAttachments, collectAttachments } from "./MessageAttachments";
@@ -18,7 +23,11 @@ import { ParcelCards, bundleHighlights } from "./ParcelCards";
 import { ExpandableRegion, MotionRow, MotionSurface } from "./Motion";
 import { RowGroup } from "./RowGroup";
 import { RowHeader } from "./RowHeader";
+import { SnoozeMenuContent } from "./SnoozeMenu";
 import { ThreadRow } from "./ThreadRow";
+import strip from "./ActionStrip.module.css";
+import menu from "./BundleMenu.module.css";
+import snoozeStyles from "./SnoozeMenu.module.css";
 import s from "./BundleSliceRow.module.css";
 
 export const BundleSliceRow = ({
@@ -44,6 +53,10 @@ export const BundleSliceRow = ({
   const bundleColor = bundleForegroundColor(meta.color, theme);
   const { doneMessages, trashMessages } = useBulkActions();
   const openBundleSettings = useMailStore((st) => st.openBundleSettings);
+  const moveToInboxThread = useMailStore((st) => st.moveToInboxThread);
+  const snoozeThread = useMailStore((st) => st.snoozeThread);
+  const notify = useMailStore((st) => st.notify);
+  const selecting = useSelectionActive();
 
   const seenAt = useBundleSeenAt(bundleKey);
   const newCount = countNewThreads(threads, seenAt);
@@ -66,7 +79,7 @@ export const BundleSliceRow = ({
     })
     .filter(Boolean);
   const previewContent = threads
-    .slice(0, 3)
+    .slice(0, 10)
     .map((t, idx) => {
       const last = t.messages[t.messages.length - 1];
       const name = last ? senderName(last.author) : "";
@@ -118,20 +131,40 @@ export const BundleSliceRow = ({
   const id = useId();
   const bodyId = `${id}-body`;
 
+  const allMessages = threads.flatMap((t) => t.messages);
   const inboxThreads = threads.filter((t) => t.messages.some((m) => m.origin === "inbox"));
   const inboxKeys = inboxThreads.flatMap((t) =>
     t.messages.filter((m) => m.origin === "inbox").map((m) => m.key),
   );
-  const allKeys = threads.flatMap((t) => t.messages.map((m) => m.key));
+  const doneKeys = allMessages.filter((m) => m.origin === "done").map((m) => m.key);
+  const isDone = doneKeys.length > 0 && inboxKeys.length === 0;
+  const allKeys = allMessages.map((m) => m.key);
 
   const handleDoneAll = (e: React.MouseEvent) => {
     e.stopPropagation();
     doneMessages(inboxKeys, inboxThreads.length);
   };
 
+  const handleMoveToInbox = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    moveToInboxThread(doneKeys);
+    notify("Moved back to inbox");
+  };
+
   const handleTrashAll = (e: React.MouseEvent) => {
     e.stopPropagation();
     trashMessages(allKeys, threads.length);
+  };
+
+  const handleSnoozeAll = (wakeAt: SnoozeWakeAt) => {
+    snoozeThread(inboxKeys, wakeAt);
+    notify(
+      `Snoozed ${inboxThreads.length} ${inboxThreads.length === 1 ? "conversation" : "conversations"} until ${formatSnoozeToastTime(wakeAt)}`,
+    );
+  };
+
+  const handleOpenSettings = () => {
+    openBundleSettings({ category });
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -213,15 +246,70 @@ export const BundleSliceRow = ({
           onKeyDown={onKeyDown}
           expanded={false}
           toggleKey={bundleKey}
+          actionStrip={
+            selecting ? undefined : (
+              <div className={strip.strip} onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  title="Trash (#)"
+                  aria-label="Trash"
+                  aria-keyshortcuts="#"
+                  onClick={handleTrashAll}
+                  className={strip.btn}
+                >
+                  <Icon name="delete" className={clsx(strip.iconBase, strip.iconMuted)} />
+                </button>
+                {inboxKeys.length > 0 && (
+                  <button
+                    type="button"
+                    title="Done (e)"
+                    aria-label="Done"
+                    aria-keyshortcuts="e"
+                    onClick={handleDoneAll}
+                    className={strip.btn}
+                  >
+                    <Icon name="check" className={clsx(strip.iconBase, strip.iconMuted)} />
+                  </button>
+                )}
+                {isDone && (
+                  <button
+                    type="button"
+                    title="Move to inbox"
+                    aria-label="Move to inbox"
+                    onClick={handleMoveToInbox}
+                    className={strip.btn}
+                  >
+                    <Icon name="check" className={clsx(strip.iconBase, strip.iconDone)} />
+                  </button>
+                )}
+                <BundleOverflowMenu
+                  onSettings={handleOpenSettings}
+                  onSnooze={inboxKeys.length > 0 ? handleSnoozeAll : undefined}
+                  triggerClassName={menu.trigger}
+                  iconClassName={menu.triggerIcon}
+                />
+              </div>
+            )
+          }
         />
       )}
 
       {isOpen && (
-        <div className={s.openHeader} onKeyDown={onKeyDown}>
+        <div
+          className={s.openHeader}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleBundle();
+          }}
+          onKeyDown={onKeyDown}
+        >
           <h3 className={s.bundleHeading}>
             <button
               type="button"
-              onClick={toggleBundle}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleBundle();
+              }}
               className={s.bundleTitle}
               style={{ color: bundleColor }}
               data-row-header=""
@@ -232,31 +320,54 @@ export const BundleSliceRow = ({
               {meta.name}
             </button>
           </h3>
-          <div className={s.actions}>
+          <div className={s.actions} onClick={(e) => e.stopPropagation()}>
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                openBundleSettings({ category });
-              }}
+              type="button"
+              onClick={handleOpenSettings}
               title="Bundle settings"
+              aria-label="Bundle settings"
               className={s.actionBtn}
             >
               <Icon name="settings" className={s.actionIcon} />
             </button>
             <button
+              type="button"
               onClick={handleTrashAll}
-              title="Delete all"
+              title="Trash (#)"
+              aria-label="Trash"
+              aria-keyshortcuts="#"
               className={s.actionBtn}
             >
               <Icon name="delete" className={s.actionIcon} />
             </button>
-            <button
-              onClick={handleDoneAll}
-              title="Archive all"
-              className={s.actionBtn}
-            >
-              <Icon name="check" className={s.actionIcon} />
-            </button>
+            {inboxKeys.length > 0 && (
+              <button
+                type="button"
+                onClick={handleDoneAll}
+                title="Done (e)"
+                aria-label="Done"
+                aria-keyshortcuts="e"
+                className={s.actionBtn}
+              >
+                <Icon name="check" className={s.actionIcon} />
+              </button>
+            )}
+            {isDone && (
+              <button
+                type="button"
+                onClick={handleMoveToInbox}
+                title="Move to inbox"
+                aria-label="Move to inbox"
+                className={s.actionBtn}
+              >
+                <Icon name="check" className={clsx(s.actionIcon, s.actionIconDone)} />
+              </button>
+            )}
+            <BundleOverflowMenu
+              onSnooze={inboxKeys.length > 0 ? handleSnoozeAll : undefined}
+              triggerClassName={s.actionBtn}
+              iconClassName={s.actionIcon}
+            />
           </div>
         </div>
       )}
@@ -336,5 +447,141 @@ export const BundleSliceRow = ({
         )}
       </ExpandableRegion>
     </MotionRow>
+  );
+};
+
+const BundleOverflowMenu = ({
+  onSettings,
+  onSnooze,
+  triggerClassName,
+  iconClassName,
+}: {
+  onSettings?: () => void;
+  onSnooze?: (wakeAt: SnoozeWakeAt) => void;
+  triggerClassName?: string;
+  iconClassName?: string;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"root" | "snooze" | "pick">("root");
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const close = () => {
+    setOpen(false);
+    setView("root");
+  };
+  const menuStyle = useAnchoredMenu(open, triggerRef, menuRef, view);
+  const menuFocus = useMenuFocus({
+    open,
+    onClose: close,
+    triggerRef,
+    menuRef,
+    dialog: view === "pick",
+    layoutKey: view,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      close();
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    return () => document.removeEventListener("mousedown", handleMouseDown);
+  }, [open]);
+
+  if (!onSettings && !onSnooze) return null;
+
+  const panelStyle: React.CSSProperties =
+    view === "root"
+      ? menuStyle
+      : { ...menuStyle, width: "min(320px, calc(100vw - 32px))" };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        title="More actions"
+        aria-label="More actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={triggerClassName}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (open) close();
+          else {
+            setView("root");
+            setOpen(true);
+          }
+        }}
+      >
+        <Icon name="more_vert" className={iconClassName} />
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className={view === "root" ? menu.menu : snoozeStyles.dropdown}
+            style={panelStyle}
+            role={view === "pick" ? "dialog" : "menu"}
+            aria-label={
+              view === "root"
+                ? "More actions"
+                : view === "pick"
+                  ? "Pick date & time"
+                  : "Snooze until"
+            }
+            onClick={(e) => e.stopPropagation()}
+            {...menuFocus}
+          >
+            {view === "root" ? (
+              <>
+                {onSnooze && (
+                  <button
+                    type="button"
+                    className={menu.menuItem}
+                    role="menuitem"
+                    onClick={() => setView("snooze")}
+                  >
+                    <Icon
+                      name="schedule"
+                      className={menu.menuIcon}
+                      style={{ fontVariationSettings: "'FILL' 0" }}
+                    />
+                    <span className={menu.menuItemLabel}>Snooze</span>
+                    <Icon name="chevron_right" className={menu.menuChevron} />
+                  </button>
+                )}
+                {onSettings && (
+                  <button
+                    type="button"
+                    className={menu.menuItem}
+                    role="menuitem"
+                    onClick={() => {
+                      close();
+                      onSettings();
+                    }}
+                  >
+                    <Icon name="settings" className={menu.menuIcon} />
+                    <span className={menu.menuItemLabel}>Bundle settings</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <SnoozeMenuContent
+                picking={view === "pick"}
+                onPickingChange={(picking) => setView(picking ? "pick" : "snooze")}
+                onBack={() => setView("root")}
+                onChoose={(wakeAt) => {
+                  close();
+                  onSnooze?.(wakeAt);
+                }}
+              />
+            )}
+          </div>,
+          document.body,
+        )}
+    </>
   );
 };

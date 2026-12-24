@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { LayoutGroup } from "framer-motion";
 import {
   useBundleBehaviors,
@@ -43,7 +43,7 @@ import { Toaster } from "./components/Toaster";
 import { overlayIsOpen } from "./lib/overlays";
 import { bundleForegroundColor, headerBackgroundColor } from "./lib/bundleColors";
 import { moveRowFocus } from "./lib/rowNavigation";
-import { useResolvedTheme } from "./lib/themePrefs";
+import { useResolvedTheme, type ResolvedTheme } from "./lib/themePrefs";
 import { focusToggleAfterChange } from "./lib/toggleFocus";
 import { useRovingFocus } from "./lib/useRovingFocus";
 import { useSelection, visibleThreadIds } from "./lib/selection";
@@ -73,35 +73,95 @@ const FEW_SEARCH_RESULTS = 5;
 const SEARCH_DEBOUNCE_MS = 250;
 
 
+const BUILTIN_BUNDLE_DESCRIPTIONS: Record<string, string> = {
+  travel: "includes travel-related email such as flight confirmations, itineraries, and hotel bookings.",
+  finance: "includes financial email such as bills, bank statements, and payment alerts.",
+  purchases: "includes purchase-related email such as receipts and shipping updates.",
+  social: "includes messages from social networks, media-sharing sites, and other social services.",
+  updates: "includes personal updates such as notifications, confirmations, and account alerts.",
+  promos: "includes deals, offers, newsletters, and other marketing email.",
+  forums: "includes messages from online groups, discussion boards, and mailing lists.",
+};
+
 /** What an empty view shows; null for the inbox, which gets its sunny sky. */
 const emptyStateForView = (
   view: StreamView,
   pinnedOnly: boolean,
   customBundles: ReturnType<typeof useMailStore.getState>["customBundles"],
-): { icon: string; color?: string; title: string; hint?: string } | null => {
+  theme: ResolvedTheme,
+): { icon: string; color?: string; title: string; hint?: ReactNode } | null => {
   if (view.type === "inbox")
     return pinnedOnly
-      ? { icon: "push_pin", title: "Nothing pinned", hint: "Pin a conversation to keep it here." }
+      ? {
+          icon: "push_pin",
+          color: "var(--color-md-primary)",
+          title: "Nothing pinned",
+          hint: "Pin a conversation to keep it here.",
+        }
       : null;
-  if (view.type === "snoozed") return { icon: "schedule", title: "Nothing snoozed" };
-  if (view.type === "draft") return { icon: "drafts", title: "No drafts" };
-  if (view.type === "sent") return { icon: "send", title: "No sent messages" };
-  if (view.type === "done") return { icon: "done", title: "Nothing marked done" };
+  if (view.type === "snoozed")
+    return {
+      icon: "schedule",
+      color: "var(--color-snooze)",
+      title: "Nothing snoozed",
+      hint: "Snooze emails and reminders until you're ready to deal with them.",
+    };
+  if (view.type === "draft")
+    return {
+      icon: "drafts",
+      title: "No drafts",
+      hint: "Messages you start writing and don't send are saved here.",
+    };
+  if (view.type === "sent")
+    return {
+      icon: "send",
+      title: "No sent messages",
+      hint: "Messages you send will appear here.",
+    };
+  if (view.type === "done")
+    return {
+      icon: "done",
+      color: "var(--color-done)",
+      title: "Nothing marked done",
+      hint: "Mark conversations done to clear them out of your inbox.",
+    };
   if (view.type === "reminders")
     return {
       icon: "pan_tool_alt",
+      color: "var(--color-md-primary)",
       title: "No reminders",
       hint: "Create one using the + button in the corner.",
     };
   if (view.type === "trips")
     return {
       icon: "travel",
+      color: bundleForegroundColor(TRIP_COLOR, theme),
       title: "No trips yet",
-      hint: "Open a conversation and choose Move to → New trip.",
+      hint: (
+        <>
+          <strong>Trips</strong> groups travel-related email like flights and hotels.
+          <br />
+          Open a conversation and choose Move to → New trip.
+        </>
+      ),
     };
   if (view.type === "bundle") {
     const meta = getCategoryMeta(view.category, customBundles);
-    return { icon: meta.icon, title: `Nothing in ${meta.name}` };
+    const description = BUILTIN_BUNDLE_DESCRIPTIONS[view.category];
+    return {
+      icon: meta.icon,
+      color: bundleForegroundColor(meta.color, theme),
+      title: `Nothing in ${meta.name}`,
+      hint: description ? (
+        <>
+          <strong>{meta.name}</strong> {description}
+        </>
+      ) : (
+        <>
+          Move messages into <strong>{meta.name}</strong> or add rules in Settings to bundle them automatically.
+        </>
+      ),
+    };
   }
   return { icon: "search", title: "No messages found", hint: "Try different words, or fewer of them." };
 };
@@ -488,7 +548,7 @@ export const App = () => {
     pinnedOnly && activeView.type === "inbox"
       ? { title: "Pinned", color: "var(--color-md-primary)" }
       : headerForView(activeView, customBundles);
-  const emptyState = emptyStateForView(activeView, pinnedOnly, customBundles);
+  const emptyState = emptyStateForView(activeView, pinnedOnly, customBundles, theme);
   const visibleStream = useMemo(
     () => limitSections(stream.sections, visibleItemLimit),
     [stream.sections, visibleItemLimit],

@@ -146,76 +146,108 @@ export const SnoozeMenu = ({
           style={{ fontVariationSettings: "'FILL' 0" }}
         />
       </button>
-      {open &&
-        createPortal(
-          <div
-            ref={dropdownRef}
-            className={s.dropdown}
-            style={dropdownStyle}
-            role={picking ? "dialog" : "menu"}
-            aria-label={picking ? "Pick date & time" : "Snooze until"}
-            onClick={(e) => e.stopPropagation()}
-            {...menuFocus}
-          >
-            {picking ? (
-              <SnoozePicker
-                onBack={() => setPicking(false)}
-                onChoose={(wakeAt) => {
-                  setLastCustomSnooze(wakeAt);
-                  choose(wakeAt);
-                }}
-              />
-            ) : (
-              <>
-                {/* The menu's label says this already. */}
-                <div className={s.title} aria-hidden="true">Snooze until...</div>
-                {snoozePresets(SNOOZE_PREFS).map(({ label, icon, wakeAt }) => (
-                  <button
-                    key={label}
-                    className={s.option}
-                    type="button"
-                    role="menuitem"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      choose(wakeAt);
-                    }}
-                  >
-                    <Icon name={icon} className={s.optionIcon} />
-                    <span className={s.optionLabel}>{label}</span>
-                    <span className={s.optionTime}>{formatSnoozeOptionTime(wakeAt)}</span>
-                  </button>
-                ))}
-                <button
-                  className={s.option}
-                  type="button"
-                  role="menuitem"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    choose(null);
-                  }}
+            {open &&
+              createPortal(
+                <div
+                  ref={dropdownRef}
+                  className={s.dropdown}
+                  style={dropdownStyle}
+                  role={picking ? "dialog" : "menu"}
+                  aria-label={picking ? "Pick date & time" : "Snooze until"}
+                  onClick={(e) => e.stopPropagation()}
+                  {...menuFocus}
                 >
-                  <Icon name="looks" className={s.optionIcon} />
-                  <span className={s.optionLabel}>Someday</span>
-                </button>
-                <div className={s.divider} role="separator" />
-                <button
-                  className={clsx(s.option, s.lastOption)}
-                  type="button"
-                  role="menuitem"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPicking(true);
-                  }}
-                >
-                  <Icon name="event" className={s.optionIcon} />
-                  <span className={s.optionLabel}>Pick date &amp; time</span>
-                </button>
-              </>
-            )}
-          </div>,
-          document.body,
-        )}
-    </div>
+                  <SnoozeMenuContent
+                    picking={picking}
+                    onPickingChange={setPicking}
+                    onChoose={choose}
+                  />
+                </div>,
+                document.body,
+              )}
+          </div>
+        );
+      };
+
+export const SnoozeMenuContent = ({
+  picking,
+  onPickingChange,
+  onChoose,
+  onBack,
+}: {
+  picking: boolean;
+  onPickingChange: (picking: boolean) => void;
+  onChoose: (wakeAt: SnoozeWakeAt) => void;
+  /** When embedded as a submenu, shows a back arrow in the header. */
+  onBack?: () => void;
+}) => {
+  if (picking) {
+    return (
+      <SnoozePicker
+        onBack={() => onPickingChange(false)}
+        onChoose={(wakeAt) => {
+          setLastCustomSnooze(wakeAt);
+          onChoose(wakeAt);
+        }}
+      />
+    );
+  }
+
+  return (
+    <>
+      {onBack ? (
+        <div className={s.pickerHeader}>
+          <button type="button" className={s.backBtn} title="Back" aria-label="Back" onClick={onBack}>
+            <Icon name="arrow_back" />
+          </button>
+          <span>Snooze until...</span>
+        </div>
+      ) : (
+        /* The menu's label says this already. */
+        <div className={s.title} aria-hidden="true">Snooze until...</div>
+      )}
+      {snoozePresets(SNOOZE_PREFS).map(({ label, icon, wakeAt }) => (
+        <button
+          key={label}
+          className={s.option}
+          type="button"
+          role="menuitem"
+          onClick={(e) => {
+            e.stopPropagation();
+            onChoose(wakeAt);
+          }}
+        >
+          <Icon name={icon} className={s.optionIcon} />
+          <span className={s.optionLabel}>{label}</span>
+          <span className={s.optionTime}>{formatSnoozeOptionTime(wakeAt)}</span>
+        </button>
+      ))}
+      <button
+        className={s.option}
+        type="button"
+        role="menuitem"
+        onClick={(e) => {
+          e.stopPropagation();
+          onChoose(null);
+        }}
+      >
+        <Icon name="looks" className={s.optionIcon} />
+        <span className={s.optionLabel}>Someday</span>
+      </button>
+      <div className={s.divider} role="separator" />
+      <button
+        className={clsx(s.option, s.lastOption)}
+        type="button"
+        role="menuitem"
+        onClick={(e) => {
+          e.stopPropagation();
+          onPickingChange(true);
+        }}
+      >
+        <Icon name="event" className={s.optionIcon} />
+        <span className={s.optionLabel}>Pick date &amp; time</span>
+      </button>
+    </>
   );
 };
 

@@ -4,8 +4,9 @@ import { Icon } from "./Icon";
 import s from "./EmptyState.module.css";
 
 /**
- * What a view shows with nothing in it: Inbox's big centred icon with a line
- * of text under it, or for an empty inbox its sunny (or moonlit) "Inbox zero" sky.
+ * What a view shows with nothing in it: Inbox's circular icon badge with a
+ * heading and hint under it, or for an empty inbox its sunny (or moonlit)
+ * "Inbox zero" sky.
  */
 export const EmptyState = ({
   icon,
@@ -17,12 +18,14 @@ export const EmptyState = ({
   icon: string;
   color?: string;
   title: string;
-  hint?: string;
+  hint?: ReactNode;
   /** Shown under the text, e.g. an offer to bring in older mail. */
   children?: ReactNode;
 }) => (
   <div className={s.root}>
-    <Icon name={icon} className={s.icon} style={color ? { color } : undefined} />
+    <div className={s.badge} aria-hidden="true">
+      <Icon name={icon} className={s.icon} style={color ? { color } : undefined} />
+    </div>
     <p className={s.title}>{title}</p>
     {hint && <p className={s.hint}>{hint}</p>}
     {children && <div className={s.extra}>{children}</div>}

@@ -14,12 +14,23 @@
   animation: fadeIn 240ms ease both;
 }
 
+.badge {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--color-md-surface);
+  box-shadow: var(--shadow-elevation-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
 /* .root for specificity over the global material-symbols-rounded rule. */
 .root .icon {
-  font-size: 128px;
+  font-size: 68px;
   font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 48;
   color: var(--color-empty-icon);
-  margin-bottom: 20px;
 }
 
 .extra {
@@ -29,16 +40,20 @@
 .title {
   margin: 0;
   color: var(--color-md-secondary-text);
-  font-size: 20px;
-  font-weight: 400;
+  font-size: 22px;
+  font-weight: 500;
 }
 
 .hint {
-  margin: 8px 0 0;
-  max-width: 420px;
+  margin: 12px 0 0;
+  max-width: 380px;
   color: var(--color-md-secondary-text);
   font-size: 14px;
-  line-height: 20px;
+  line-height: 21px;
+}
+
+.hint strong {
+  font-weight: 700;
 }
 
 /* Inbox zero turns the whole content area sky blue (or night blue in dark mode), under the drawer. */
