@@ -20,6 +20,7 @@ export const RemoteImagesSection = () => {
   const [senders, setSenders] = useState(() => listTrustedImageSenders());
   const [policy, setPolicy] = useState<RemoteImagePolicy>(() => getRemoteImagePolicy());
   const [email, setEmail] = useState("");
+  const [adding, setAdding] = useState(false);
 
   useEffect(
     () =>
@@ -37,7 +38,13 @@ export const RemoteImagesSection = () => {
     if (!canAdd) return;
     trustImageSender(normalizedEmail);
     setEmail("");
+    setAdding(false);
     notify(`Images allowed from ${normalizedEmail}`);
+  };
+
+  const cancelAdding = () => {
+    setEmail("");
+    setAdding(false);
   };
 
   const removeSender = (sender: string) => {
@@ -48,6 +55,7 @@ export const RemoteImagesSection = () => {
   const updatePolicy = (next: RemoteImagePolicy) => {
     setRemoteImagePolicy(next);
     setPolicy(next);
+    if (next !== "senders") cancelAdding();
   };
 
   return (
@@ -66,42 +74,69 @@ export const RemoteImagesSection = () => {
         />
         <PolicyChoice
           checked={policy === "senders"}
-          label="Only from these senders"
+          label="Only from allowed senders"
           onChange={() => updatePolicy("senders")}
         />
       </div>
       <div className={clsx(s.senderBlock, policy !== "senders" && s.sectionDisabled)}>
-        <div className={s.senderInputRow}>
-          <input
-            type="email"
-            className={s.input}
-            value={email}
-            placeholder="sender@example.com"
-            disabled={policy !== "senders"}
-            onChange={(e) => setEmail(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && addSender()}
-          />
-          <button type="button" className={s.primaryBtn} disabled={!canAdd} onClick={addSender}>
-            Add sender
-          </button>
-        </div>
+        <h4 className={s.sectionTitle}>Allowed senders</h4>
         {senders.length === 0 ? (
           <p className={s.emptyText}>No senders yet.</p>
         ) : (
           <div className={s.ruleList}>
             {senders.map((sender) => (
-              <div className={s.senderRow} key={sender}>
-                <span className={s.senderValue}>{sender}</span>
+              <div className={s.ruleRow} key={sender}>
+                <span className={s.ruleValue}>{sender}</span>
                 <button
                   type="button"
                   className={s.ruleRemove}
                   onClick={() => removeSender(sender)}
                   title="Remove sender"
+                  aria-label="Remove sender"
                 >
-                  <Icon name="delete" className={clsx(s.ruleRemoveIcon, s.ruleDeleteIcon)} />
+                  <Icon name="close" className={s.ruleRemoveIcon} />
                 </button>
               </div>
             ))}
+          </div>
+        )}
+        {adding && policy === "senders" ? (
+          <div className={s.ruleComposer}>
+            <input
+              type="email"
+              className={s.input}
+              value={email}
+              placeholder="sender@example.com"
+              autoFocus
+              onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") addSender();
+                else if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  cancelAdding();
+                }
+              }}
+            />
+            <div className={s.ruleInputActions}>
+              <button type="button" className={s.primaryBtn} disabled={!canAdd} onClick={addSender}>
+                Add
+              </button>
+              <button type="button" className={s.textBtn} onClick={cancelAdding}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className={s.addRuleTriggerRow}>
+            <button
+              type="button"
+              className={s.primaryBtn}
+              disabled={policy !== "senders"}
+              onClick={() => setAdding(true)}
+            >
+              Add
+            </button>
           </div>
         )}
       </div>

@@ -530,27 +530,6 @@
   line-height: 1.3;
 }
 
-.senderRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: none;
-  border-radius: 2px;
-  padding: 10px 12px;
-  background: var(--color-md-surface);
-  box-shadow: var(--shadow-material-card);
-}
-
-.senderValue {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-md-on-surface);
-  font-size: 14px;
-}
-
 .ruleType {
   flex: 0 0 auto;
   color: var(--color-md-on-surface);
@@ -668,10 +647,6 @@
   font-size: 16px;
 }
 
-.ruleDeleteIcon {
-  color: var(--color-danger);
-}
-
 .emptyText {
   margin: 0;
   color: var(--color-md-secondary-text);
@@ -733,16 +708,9 @@
 .senderBlock {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 480px;
-  padding-top: 4px;
-}
-
-.senderInputRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   max-width: 480px;
+  margin-top: 10px;
 }
 
 .policyChoices {
