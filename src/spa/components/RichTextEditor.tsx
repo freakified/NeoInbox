@@ -1,7 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { clsx } from "clsx";
-import { escapeHtml, htmlToPlainText, isRichTextBlank } from "../lib/richText";
+import {
+  escapeHtml,
+  findUrlAtOffset,
+  htmlToPlainText,
+  isRichTextBlank,
+  normalizeUrl,
+  plainUrlHref,
+} from "../lib/richText";
 import { Icon } from "./Icon";
 import dialog from "./NewTripDialog.module.css";
 import s from "./RichTextEditor.module.css";
@@ -143,12 +150,68 @@ const isOnEmptyQuoteLine = (editor: HTMLElement | null): boolean => {
   return false;
 };
 
-/** "example.com" → https://, "a@b.com" → mailto:, anything with a scheme as-is. */
-const normalizeUrl = (raw: string): string => {
-  const url = raw.trim();
-  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
-  if (/^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/.test(url)) return `mailto:${url}`;
-  return `https://${url}`;
+/**
+ * Handles the Link button and Ctrl/⌘+K: unlinks an existing link, auto-links a
+ * selected plain URL (or one under a collapsed caret), and returns true when
+ * handled directly without needing the Insert link dialog.
+ */
+export const activateLink = (editor: HTMLElement | null): boolean => {
+  const a = linkAt(editor);
+  if (a) {
+    // Select the whole link so unlink takes all of it, not one character.
+    const range = document.createRange();
+    range.selectNodeContents(a);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    document.execCommand("unlink");
+    return true;
+  }
+
+  const range = selectionIn(editor);
+  const sel = window.getSelection();
+  if (!range || !sel) return false;
+
+  if (!range.collapsed) {
+    const selected = range.toString();
+    const href = plainUrlHref(selected);
+    if (!href) return false;
+    const trimmed = range.cloneRange();
+    if (trimmed.startContainer.nodeType === Node.TEXT_NODE) {
+      const lead = selected.length - selected.trimStart().length;
+      if (lead > 0) {
+        const text = trimmed.startContainer.textContent ?? "";
+        trimmed.setStart(trimmed.startContainer, Math.min(trimmed.startOffset + lead, text.length));
+      }
+    }
+    if (trimmed.endContainer.nodeType === Node.TEXT_NODE) {
+      const trail = selected.length - selected.trimEnd().length;
+      if (trail > 0) {
+        trimmed.setEnd(trimmed.endContainer, Math.max(trimmed.endOffset - trail, 0));
+      }
+    }
+    sel.removeAllRanges();
+    sel.addRange(trimmed);
+    document.execCommand("createLink", false, href);
+    return true;
+  }
+
+  if (range.startContainer.nodeType === Node.TEXT_NODE) {
+    const text = range.startContainer.textContent ?? "";
+    const match = findUrlAtOffset(text, range.startOffset);
+    if (match) {
+      const urlRange = document.createRange();
+      urlRange.setStart(range.startContainer, match.start);
+      urlRange.setEnd(range.startContainer, match.end);
+      sel.removeAllRanges();
+      sel.addRange(urlRange);
+      document.execCommand("createLink", false, match.href);
+      sel.collapseToEnd();
+      return true;
+    }
+  }
+
+  return false;
 };
 
 const COMMANDS = [
@@ -280,17 +343,7 @@ export const FormatBar = ({
           aria-label={active.link ? "Remove link" : "Link"}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            const a = linkAt(editorRef.current);
-            if (a) {
-              // Select the whole link so unlink takes all of it, not one character.
-              const range = document.createRange();
-              range.selectNodeContents(a);
-              const sel = window.getSelection();
-              sel?.removeAllRanges();
-              sel?.addRange(range);
-              document.execCommand("unlink");
-              return;
-            }
+            if (activateLink(editorRef.current)) return;
             savedRange.current = captureSelection(editorRef.current);
             onLinkingChange(true);
           }}

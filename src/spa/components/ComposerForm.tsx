@@ -1,4 +1,14 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { clsx } from "clsx";
 import {
   addressEmail,
@@ -6,13 +16,16 @@ import {
   pickIdentity,
   splitAddressList,
 } from "../../shared/compose";
+import { searchTerms } from "../../store/search";
 import { avatarColor, senderInitial, senderName } from "../lib/avatar";
 import { useKnownContacts } from "../lib/contacts";
 import { useIdentities } from "../lib/identities";
 import { sanitizeComposerHtml } from "../lib/richText";
+import { contactSuggestions } from "../lib/searchSuggestions";
 import { ContactPhoto } from "./ContactPhoto";
+import { Highlight, SearchTermsContext } from "./Highlight";
 import { Icon } from "./Icon";
-import { captureSelection, FormatBar, RichTextEditor } from "./RichTextEditor";
+import { activateLink, captureSelection, FormatBar, RichTextEditor } from "./RichTextEditor";
 import s from "./ComposerForm.module.css";
 
 export interface ComposerValue {
@@ -117,13 +130,56 @@ const RecipientField = ({
   autoFocus?: boolean;
 }) => {
   const [input, setInput] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [active, setActive] = useState(0);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const listId = useId();
-  const contacts = useKnownContacts();
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const contacts = useKnownContacts(300, focused);
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
+
+  const exclude = useMemo(() => new Set(value.map(addressEmail)), [value]);
+  const suggestions = useMemo(
+    () => (focused && !dismissed ? contactSuggestions(input, contacts, exclude) : []),
+    [focused, dismissed, input, contacts, exclude],
+  );
+  const open = suggestions.length > 0;
+  const activeIndex = open ? Math.min(active, suggestions.length - 1) : -1;
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const rect = fieldRef.current?.getBoundingClientRect();
+      const menu = menuRef.current;
+      if (!rect || !menu) return;
+      const margin = 8;
+      const gap = 2;
+      const height = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
+      const below = window.innerHeight - rect.bottom - gap - margin;
+      const above = rect.top - gap - margin;
+      const placeBelow = height <= below || below >= above;
+      const top = placeBelow
+        ? rect.bottom + gap
+        : Math.max(margin, rect.top - gap - Math.min(height, above));
+      const maxHeight = Math.max(120, placeBelow ? below : above);
+      const width = Math.min(Math.max(rect.width, 260), window.innerWidth - 2 * margin);
+      const left = Math.max(margin, Math.min(rect.left, window.innerWidth - margin - width));
+      setMenuStyle({ top, left, width, maxHeight });
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open, suggestions.length, value.length]);
 
   const commit = (raw: string): boolean => {
     const added = splitAddressList(raw).filter((a) => addressEmail(a).includes("@"));
@@ -131,11 +187,13 @@ const RecipientField = ({
     const have = new Set(value.map(addressEmail));
     onChange([...value, ...added.filter((a) => !have.has(addressEmail(a)))]);
     setInput("");
+    setActive(0);
+    setDismissed(false);
     return true;
   };
 
   return (
-    <div className={s.field} onClick={() => inputRef.current?.focus()}>
+    <div ref={fieldRef} className={s.field} onClick={() => inputRef.current?.focus()}>
       <span className={s.fieldLabel}>{label}</span>
       <div className={s.chips}>
         {value.map((raw) => (
@@ -158,36 +216,99 @@ const RecipientField = ({
           ref={inputRef}
           className={s.chipInput}
           value={input}
-          list={listId}
+          autoComplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
           aria-label={label}
+          onFocus={() => setFocused(true)}
           onChange={(e) => {
             const next = e.target.value;
-            // Picking a suggestion fills the whole "Name <email>" at once.
-            if (contacts.includes(next) && commit(next)) return;
             if (/[,;]$/.test(next)) {
               if (!commit(next.slice(0, -1))) setInput(next.slice(0, -1));
               return;
             }
             setInput(next);
+            setActive(0);
+            setDismissed(false);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && input.trim()) {
+            if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
               e.preventDefault();
-              commit(input);
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              setActive((i) => (i + step + suggestions.length) % suggestions.length);
+            } else if (open && e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              setDismissed(true);
+            } else if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+              if (open && activeIndex >= 0) {
+                e.preventDefault();
+                commit(suggestions[activeIndex]!.address);
+              } else if (input.trim()) {
+                e.preventDefault();
+                commit(input);
+              }
+            } else if (e.key === "Tab" && !e.shiftKey && open && activeIndex >= 0) {
+              commit(suggestions[activeIndex]!.address);
             } else if (e.key === "Backspace" && !input && value.length) {
               onChange(value.slice(0, -1));
             }
           }}
           onBlur={() => {
+            setFocused(false);
+            setDismissed(false);
             if (input.trim()) commit(input);
           }}
         />
-        <datalist id={listId}>
-          {contacts.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
       </div>
+      {open &&
+        createPortal(
+          <SearchTermsContext.Provider value={searchTerms(input)}>
+            <ul
+              ref={menuRef}
+              id={listId}
+              className={s.suggestions}
+              style={menuStyle}
+              role="listbox"
+              aria-label={`${label} suggestions`}
+            >
+              {suggestions.map((item, i) => (
+                <li
+                  key={item.email}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === activeIndex}
+                  className={clsx(s.suggestion, i === activeIndex && s.suggestionActive)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    commit(item.address);
+                  }}
+                >
+                  <span
+                    className={s.suggestionAvatar}
+                    style={{ backgroundColor: avatarColor(item.name || item.email) }}
+                  >
+                    <ContactPhoto address={item.address}>{senderInitial(item.address)}</ContactPhoto>
+                  </span>
+                  <span className={s.suggestionPrimary}>
+                    <Highlight text={item.name || item.email} />
+                  </span>
+                  {item.name && (
+                    <span className={s.suggestionSecondary}>
+                      <Highlight text={item.email} />
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </SearchTermsContext.Provider>,
+          document.body,
+        )}
     </div>
   );
 };
@@ -494,6 +615,7 @@ export const ComposerForm = ({
           className={fill ? s.editorFill : undefined}
           onChange={(body) => onChange({ ...value, ...body })}
           onLinkShortcut={() => {
+            if (activateLink(textRef.current)) return;
             linkRange.current = captureSelection(textRef.current);
             setLinking(true);
           }}

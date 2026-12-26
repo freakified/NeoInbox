@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { recentSearches, rememberSearch, searchSuggestions } from "./searchSuggestions";
+import {
+  contactSuggestions,
+  recentSearches,
+  rememberSearch,
+  searchSuggestions,
+} from "./searchSuggestions";
 
 const CONTACTS = [
   "Bo Jensen <bo@example.com>",
@@ -46,5 +51,15 @@ describe("search suggestions", () => {
     rememberSearch("dinner");
     rememberSearch(" lisbon ");
     expect(recentSearches()).toEqual(["lisbon", "dinner"]);
+  });
+
+  it("filters contact suggestions by domain and skips excluded addresses", () => {
+    expect(contactSuggestions("example.com", CONTACTS).map((c) => c.email)).toEqual([
+      "bo@example.com",
+    ]);
+    expect(
+      contactSuggestions("bo", CONTACTS, new Set(["bo@example.com"])).map((c) => c.email),
+    ).toEqual([]);
+    expect(contactSuggestions("", CONTACTS)).toEqual([]);
   });
 });

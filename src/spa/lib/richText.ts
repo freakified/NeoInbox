@@ -112,3 +112,70 @@ export const escapeHtml = (text: string): string =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+
+/** "example.com" → https://, "a@b.com" → mailto:, anything with a scheme as-is. */
+export const normalizeUrl = (raw: string): string => {
+  const url = raw.trim();
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
+  if (/^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/.test(url)) return `mailto:${url}`;
+  return `https://${url}`;
+};
+
+const SCHEME_URL_RE = /^https?:\/\/[^/\s<>"]+[^\s<>"]*$/i;
+const MAILTO_URL_RE = /^mailto:[^\s<>/@]+@[^\s<>/@]+\.[^\s<>/@]+$/i;
+const BARE_URL_RE =
+  /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+(?:[a-z]{2,}|[A-Z]{2,})(?::\d+)?(?:[/?#][^\s<>"]*)?$/;
+
+/**
+ * If `raw` is a plain URL (with http(s)/mailto scheme, or a bare domain/path),
+ * returns its normalized href; otherwise null.
+ */
+export const plainUrlHref = (raw: string): string | null => {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (SCHEME_URL_RE.test(trimmed) || MAILTO_URL_RE.test(trimmed)) return trimmed;
+  if (BARE_URL_RE.test(trimmed)) return normalizeUrl(trimmed);
+  return null;
+};
+
+const LEADING_PUNCT = /^[([<"'`]+/;
+const TRAILING_PUNCT = /[.,;:!?"'`>\]]$/;
+
+/**
+ * If `offset` sits inside or at the boundary of a plain URL token in `text`,
+ * returns the token's [start, end) range and normalized href; otherwise null.
+ */
+export const findUrlAtOffset = (
+  text: string,
+  offset: number,
+): { start: number; end: number; href: string } | null => {
+  if (offset < 0 || offset > text.length) return null;
+  let start = offset;
+  while (start > 0 && !/\s/.test(text[start - 1]!)) start--;
+  let end = offset;
+  while (end < text.length && !/\s/.test(text[end]!)) end++;
+  if (start === end) return null;
+
+  const lead = text.slice(start, end).match(LEADING_PUNCT)?.[0].length ?? 0;
+  start += lead;
+  while (end > start) {
+    const ch = text[end - 1]!;
+    if (TRAILING_PUNCT.test(ch)) {
+      end--;
+      continue;
+    }
+    if (ch === ")") {
+      const slice = text.slice(start, end);
+      const opens = (slice.match(/\(/g) ?? []).length;
+      const closes = (slice.match(/\)/g) ?? []).length;
+      if (closes > opens) {
+        end--;
+        continue;
+      }
+    }
+    break;
+  }
+  if (offset < start || offset > end || start === end) return null;
+  const href = plainUrlHref(text.slice(start, end));
+  return href ? { start, end, href } : null;
+};

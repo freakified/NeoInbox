@@ -218,6 +218,60 @@
   color: var(--color-md-on-surface);
 }
 
+.suggestions {
+  position: fixed;
+  z-index: 1200;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  overflow-y: auto;
+  background: var(--color-md-surface-elevated);
+  border-radius: 4px;
+  box-shadow: var(--shadow-elevation-2);
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--color-md-on-surface);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.suggestionActive {
+  background: var(--color-md-hover);
+}
+
+.suggestionAvatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden;
+}
+
+.suggestionPrimary,
+.suggestionSecondary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestionSecondary {
+  color: var(--color-md-secondary-text);
+  font-size: 13px;
+}
+
 .ccToggles {
   position: absolute;
   right: 0;

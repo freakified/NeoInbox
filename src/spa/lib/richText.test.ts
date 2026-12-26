@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { htmlToPlainText, isRichTextBlank, sanitizeComposerHtml } from "./richText";
+import {
+  findUrlAtOffset,
+  htmlToPlainText,
+  isRichTextBlank,
+  normalizeUrl,
+  plainUrlHref,
+  sanitizeComposerHtml,
+} from "./richText";
 
 describe("sanitizeComposerHtml", () => {
   it("keeps basic formatting and drops everything else", () => {
@@ -48,5 +55,59 @@ describe("isRichTextBlank", () => {
     expect(isRichTextBlank("<div><br></div>")).toBe(true);
     expect(isRichTextBlank("<ul><li><br></li></ul>")).toBe(false);
     expect(isRichTextBlank("<blockquote><br></blockquote>")).toBe(false);
+  });
+});
+
+describe("normalizeUrl", () => {
+  it("adds https:// to bare hosts, mailto: to addresses, and keeps schemes", () => {
+    expect(normalizeUrl("example.com")).toBe("https://example.com");
+    expect(normalizeUrl("a@b.com")).toBe("mailto:a@b.com");
+    expect(normalizeUrl("https://example.com/a")).toBe("https://example.com/a");
+  });
+});
+
+describe("plainUrlHref", () => {
+  it("recognizes scheme URLs, mailto URLs, and bare domains", () => {
+    expect(plainUrlHref("https://example.com/a?b=1#c")).toBe("https://example.com/a?b=1#c");
+    expect(plainUrlHref("http://localhost:3000/test")).toBe("http://localhost:3000/test");
+    expect(plainUrlHref("mailto:alice@example.com")).toBe("mailto:alice@example.com");
+    expect(plainUrlHref("www.example.com/docs")).toBe("https://www.example.com/docs");
+    expect(plainUrlHref("Example.com/path")).toBe("https://Example.com/path");
+    expect(plainUrlHref("  https://example.com  ")).toBe("https://example.com");
+  });
+
+  it("rejects plain words, version numbers, and sentence joins", () => {
+    expect(plainUrlHref("click here")).toBeNull();
+    expect(plainUrlHref("hello")).toBeNull();
+    expect(plainUrlHref("v1.2")).toBeNull();
+    expect(plainUrlHref("Mr.Smith")).toBeNull();
+    expect(plainUrlHref("end.Next")).toBeNull();
+    expect(plainUrlHref("https://")).toBeNull();
+    expect(plainUrlHref("")).toBeNull();
+  });
+});
+
+describe("findUrlAtOffset", () => {
+  it("finds a URL under or at the end of a collapsed caret, stripping outer punctuation", () => {
+    const line = "See (https://en.wikipedia.org/wiki/Foo_(bar)).";
+    const start = line.indexOf("https://");
+    const end = line.indexOf(")).") + 1;
+    expect(findUrlAtOffset(line, start + 5)).toEqual({
+      start,
+      end,
+      href: "https://en.wikipedia.org/wiki/Foo_(bar)",
+    });
+    expect(findUrlAtOffset(line, end)).toEqual({
+      start,
+      end,
+      href: "https://en.wikipedia.org/wiki/Foo_(bar)",
+    });
+    // Caret after the trailing period is outside the URL.
+    expect(findUrlAtOffset(line, line.length)).toBeNull();
+  });
+
+  it("returns null on ordinary words or whitespace", () => {
+    expect(findUrlAtOffset("hello world", 3)).toBeNull();
+    expect(findUrlAtOffset("See https://example.com ", 24)).toBeNull();
   });
 });

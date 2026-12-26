@@ -93,18 +93,18 @@ const emptyStateForView = (
   if (view.type === "inbox")
     return pinnedOnly
       ? {
-          icon: "push_pin",
-          color: "var(--color-md-primary)",
-          title: "Nothing pinned",
-          hint: "Pin a conversation to keep it here.",
-        }
+        icon: "push_pin",
+        color: "var(--color-md-primary)",
+        title: "Nothing pinned",
+        hint: "Pin a conversation to keep it here.",
+      }
       : null;
   if (view.type === "snoozed")
     return {
       icon: "schedule",
       color: "var(--color-snooze)",
-      title: "Nothing snoozed",
-      hint: "Snooze emails and reminders until you're ready to deal with them.",
+      title: "Nothing in Snoozed",
+      hint: "Anything you snooze will go here until it's time for it to return to the Inbox.",
     };
   if (view.type === "draft")
     return {
