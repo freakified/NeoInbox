@@ -59,6 +59,7 @@ export const InlineMessage = ({
   isOpen,
   onToggle,
   canToggle = true,
+  collapseQuotes = true,
   translationRequest = 0,
   onTranslatedSubject,
   placeholder,
@@ -69,6 +70,7 @@ export const InlineMessage = ({
   isOpen: boolean;
   onToggle: () => void;
   canToggle?: boolean;
+  collapseQuotes?: boolean;
   translationRequest?: number;
   onTranslatedSubject?: (subject: string) => void;
 }) => {
@@ -180,6 +182,7 @@ export const InlineMessage = ({
             >
               <MessageBody
                 message={m}
+                collapseQuotes={collapseQuotes}
                 translationRequest={translationRequest}
                 onTranslatedSubject={onTranslatedSubject}
                 placeholder={placeholder}

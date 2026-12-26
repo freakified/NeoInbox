@@ -221,12 +221,13 @@ export const ThreadView = ({
 
       <div className={s.messages}>
         {!shouldCollapseMiddleMessages ? (
-          messages.map((m) => (
+          messages.map((m, idx) => (
             <InlineMessage
               key={m.key}
               message={m}
               isOpen={(m.key === latestMessage.key && latestOpen) || openKeys.has(m.key)}
               canToggle={m.key !== latestMessage.key || !latestOpen}
+              collapseQuotes={idx > 0}
               placeholder={handoffs.current.get(m.key)}
               onToggle={() => toggleMsg(m.key)}
               translationRequest={translationRequests[m.key] ?? 0}
@@ -239,6 +240,7 @@ export const ThreadView = ({
               key={messages[0]!.key}
               message={messages[0]!}
               isOpen={openKeys.has(messages[0]!.key)}
+              collapseQuotes={false}
               onToggle={() => toggleMsg(messages[0]!.key)}
               translationRequest={translationRequests[messages[0]!.key] ?? 0}
               onTranslatedSubject={

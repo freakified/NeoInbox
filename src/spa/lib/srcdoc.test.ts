@@ -174,4 +174,53 @@ describe("quoted reply trimming", () => {
     );
     expect(body.querySelector("blockquote")?.classList.contains("nb-quoted")).toBe(true);
   });
+
+  it("never collapses a quote when there is no visible content above it", () => {
+    const bareQuote =
+      '<html><body><div dir="ltr"><br><br><div class="gmail_quote">' +
+      "<div>Original body</div></div></div></body></html>";
+    const body = parse(buildSrcdoc(bareQuote, false)).body;
+    expect(body.querySelector(".nb-quoted")).toBeNull();
+    expect(body.querySelector(".nb-toggle-label")).toBeNull();
+
+    const bareText = "\n> line one\n> line two\n";
+    const textBody = parse(buildTextSrcdoc(bareText)).body;
+    expect(textBody.querySelector(".nb-quoted")).toBeNull();
+    expect(textBody.querySelector(".nb-toggle-label")).toBeNull();
+  });
+
+  it("leaves forwarded messages expanded even when commentary precedes them", () => {
+    const gmailFwd =
+      '<html><body><div dir="ltr">FYI<br><br>' +
+      '<div class="gmail_quote gmail_quote_container">' +
+      '<div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>' +
+      "From: Alice &lt;alice@example.com&gt;<br></div>" +
+      "<br><div>Forwarded body</div></div></div></body></html>";
+    const gmailBody = parse(buildSrcdoc(gmailFwd, false)).body;
+    expect(gmailBody.querySelector(".nb-quoted")).toBeNull();
+    expect(gmailBody.querySelector(".nb-toggle-label")).toBeNull();
+
+    const appleFwd =
+      '<html><body><div dir="ltr">See below<br><br>' +
+      "<div>Begin forwarded message:</div>" +
+      '<blockquote type="cite"><div>Forwarded body</div></blockquote></div></body></html>';
+    const appleBody = parse(buildSrcdoc(appleFwd, false)).body;
+    expect(appleBody.querySelector(".nb-quoted")).toBeNull();
+
+    const textFwd = "FYI\n\n---------- Forwarded message ---------\n> line one\n> line two\n";
+    const textBody = parse(buildTextSrcdoc(textFwd)).body;
+    expect(textBody.querySelector(".nb-quoted")).toBeNull();
+  });
+
+  it("skips quote collapsing when collapseQuotes is false", () => {
+    const htmlBody = parse(buildSrcdoc(reply, false, false, false)).body;
+    expect(htmlBody.querySelector(".nb-quoted")).toBeNull();
+    expect(htmlBody.querySelector(".nb-toggle-label")).toBeNull();
+
+    const textReply = "Sounds good\n\nOn Mon, Ann wrote:\n> line one\n> line two\n";
+    const collapsed = parse(buildTextSrcdoc(textReply, false, true)).body;
+    expect(collapsed.querySelector(".nb-quoted")).not.toBeNull();
+    const expanded = parse(buildTextSrcdoc(textReply, false, false)).body;
+    expect(expanded.querySelector(".nb-quoted")).toBeNull();
+  });
 });

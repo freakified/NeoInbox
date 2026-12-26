@@ -34,12 +34,13 @@ export const scanCidRefs = (
 
 export const extractTextBody = (
   part: messenger.messages.MessagePart,
+  collapseQuotes = true,
 ): string | null => {
   if (part.contentType === "text/plain") {
-    return renderTextWithQuoteToggle(part.body ?? "");
+    return renderTextWithQuoteToggle(part.body ?? "", collapseQuotes);
   }
   for (const p of part.parts ?? []) {
-    const f = extractTextBody(p);
+    const f = extractTextBody(p, collapseQuotes);
     if (f) return f;
   }
   return null;
@@ -75,6 +76,9 @@ const htmlToText = (html: string): string => {
 
 const QUOTE_HEADER_RE =
   /^(On\s[\s\S]{1,240}?\swrote:|Le\s[\s\S]{1,240}?\sa\s+écrit\s*:|Am\s[\s\S]{1,240}?\sschrieb\s|-{2,}\s*Original Message\s*-{2,}|From:\s)/i;
+
+const FORWARDED_HEADER_RE =
+  /^(?:-{2,}\s*Forwarded\s+message\s*-{2,}|Begin\s+forwarded\s+message\s*:|Forwarded\s+message\s*:)/i;
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -173,13 +177,15 @@ const markQuotedHtml = (doc: Document): void => {
 
   const last = children[lastIdx]!;
   if (!(last instanceof Element) || !isQuoteContainer(last)) return;
+  if (FORWARDED_HEADER_RE.test((last.textContent ?? "").trim())) return;
 
   let trimStart = lastIdx;
   for (let i = lastIdx - 1; i >= 0; i--) {
     const node = children[i]!;
     if (isInsignificant(node)) continue;
+    const text = (node.textContent ?? "").trim();
+    if (text && FORWARDED_HEADER_RE.test(text)) return;
     if (node instanceof Element) {
-      const text = (node.textContent ?? "").trim();
       if (text && text.length < 300 && QUOTE_HEADER_RE.test(text)) {
         trimStart = i;
       }
@@ -191,6 +197,7 @@ const markQuotedHtml = (doc: Document): void => {
   // <br> and an empty <p> there) fold away with it; left visible they read
   // as a tall gap above the "···".
   while (trimStart > 0 && isInsignificant(children[trimStart - 1]!)) trimStart--;
+  if (trimStart === 0) return;
   const above = children[trimStart - 1];
   if (above instanceof Element && TRAILING_DESCEND_TAGS.has(above.tagName)) {
     trimTrailingBlankLines(above);
@@ -224,10 +231,12 @@ const markQuotedHtml = (doc: Document): void => {
   parent.insertBefore(label, first);
 };
 
-const renderTextWithQuoteToggle = (raw: string): string => {
+const renderTextWithQuoteToggle = (raw: string, collapseQuotes = true): string => {
   const preStyle = "white-space:pre-wrap;font-family:inherit;margin:0";
   const wrap = (s: string, cls = "") =>
     `<pre${cls ? ` class="${cls}"` : ""} style="${preStyle}">${renderTextLinks(s)}</pre>`;
+
+  if (!collapseQuotes) return wrap(raw);
 
   const lines = raw.split("\n");
   const isQuoted = (line: string) => /^\s*>/.test(line);
@@ -243,20 +252,23 @@ const renderTextWithQuoteToggle = (raw: string): string => {
   }
   let trimStart = i + 1;
 
-  const quotedLineCount = lines
-    .slice(trimStart, contentEnd + 1)
-    .filter(isQuoted).length;
-  if (quotedLineCount < 2) return wrap(raw);
+  const quotedLines = lines.slice(trimStart, contentEnd + 1).filter(isQuoted);
+  if (quotedLines.length < 2) return wrap(raw);
+
+  const firstQuotedText = (quotedLines[0] ?? "").replace(/^\s*>+\s?/, "").trim();
+  if (FORWARDED_HEADER_RE.test(firstQuotedText)) return wrap(raw);
 
   while (i >= 0 && (lines[i] ?? "").trim() === "") i--;
   if (i >= 0) {
     const candidate = (lines[i] ?? "").trim();
+    if (FORWARDED_HEADER_RE.test(candidate)) return wrap(raw);
     if (candidate.length < 300 && QUOTE_HEADER_RE.test(candidate)) {
       trimStart = i;
     }
   }
 
   const before = lines.slice(0, trimStart).join("\n").replace(/\s+$/, "");
+  if (!before.trim()) return wrap(raw);
   const after = lines.slice(trimStart).join("\n");
 
   const id = `nb-q-${Math.random().toString(36).slice(2, 8)}`;
@@ -481,12 +493,17 @@ const trimTrailingBlankLines = (root: Element | null): void => {
   }
 };
 
-export const buildSrcdoc = (rawHtml: string, showImages: boolean, dark = false): string => {
+export const buildSrcdoc = (
+  rawHtml: string,
+  showImages: boolean,
+  dark = false,
+  collapseQuotes = true,
+): string => {
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
   stripActiveContent(doc);
   if (!showImages) blockRemoteImages(doc);
   trimTrailingBlankLines(doc.body);
-  markQuotedHtml(doc);
+  if (collapseQuotes) markQuotedHtml(doc);
   const styledHtml = dark && hasExplicitHtmlStyling(doc);
   // Built as elements, not markup: addons.thunderbird.net's linter rejects
   // insertAdjacentHTML with a template string, however constant.
@@ -500,12 +517,23 @@ export const buildSrcdoc = (rawHtml: string, showImages: boolean, dark = false):
 }
 
 /** What the user just wrote in the composer: its HTML, or its text in plain mode. */
-export const buildComposedSrcdoc = (text: string, html?: string, dark = false): string =>
-  html?.trim() ? buildSrcdoc(html, false, dark) : buildTextSrcdoc(text, dark);
+export const buildComposedSrcdoc = (
+  text: string,
+  html?: string,
+  dark = false,
+  collapseQuotes = true,
+): string =>
+  html?.trim()
+    ? buildSrcdoc(html, false, dark, collapseQuotes)
+    : buildTextSrcdoc(text, dark, collapseQuotes);
 
-export const buildTextSrcdoc = (rawText: string, dark = false): string =>
+export const buildTextSrcdoc = (
+  rawText: string,
+  dark = false,
+  collapseQuotes = true,
+): string =>
   `<!DOCTYPE html><html><head>${cspMeta(false)}<style>${baseStylesFor(dark, false)}</style></head>` +
-  `<body>${renderTextWithQuoteToggle(rawText.replace(/\s+$/, ""))}</body></html>`;
+  `<body>${renderTextWithQuoteToggle(rawText.replace(/\s+$/, ""), collapseQuotes)}</body></html>`;
 
 export const extractRawTextBody = (
   part: messenger.messages.MessagePart,

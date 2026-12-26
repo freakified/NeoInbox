@@ -29,11 +29,14 @@ import s from "./MessageBody.module.css";
 
 export const MessageBody = ({
   message: m,
+  collapseQuotes = true,
   translationRequest = 0,
   onTranslatedSubject,
   placeholder,
 }: {
   message: RawMessage;
+  /** Collapse trailing quoted replies behind a "···" toggle. Disabled for the first message in a thread. */
+  collapseQuotes?: boolean;
   /** Shown instead of "Loading…" until the body arrives, e.g. the reply just sent. */
   placeholder?: { text: string; html?: string };
   translationRequest?: number;
@@ -84,7 +87,7 @@ export const MessageBody = ({
           setRawHtml(html);
           setIsPlainText(false);
         } else {
-          setRawHtml(extractTextBody(part) ?? "");
+          setRawHtml(extractTextBody(part, collapseQuotes) ?? "");
           setIsPlainText(true);
         }
       } catch {
@@ -97,7 +100,7 @@ export const MessageBody = ({
     return () => {
       cancelled = true;
     };
-  }, [m.key]);
+  }, [collapseQuotes, m.key]);
 
   useEffect(() => {
     setTranslationStatus("idle");
@@ -136,21 +139,21 @@ export const MessageBody = ({
     (remoteImagePolicy === "senders" && (showImagesForMessage || senderAlwaysAllowed));
 
   const srcdoc = useMemo(
-    () => (rawHtml !== null ? buildSrcdoc(rawHtml, showImages, dark) : ""),
-    [dark, rawHtml, showImages],
+    () => (rawHtml !== null ? buildSrcdoc(rawHtml, showImages, dark, collapseQuotes) : ""),
+    [collapseQuotes, dark, rawHtml, showImages],
   );
   const translatedSrcdoc = useMemo(
     () => {
       if (translatedText === null) return "";
       return translatedBodyType === "html"
-        ? buildSrcdoc(translatedText, showImages, dark)
-        : buildTextSrcdoc(translatedText, dark);
+        ? buildSrcdoc(translatedText, showImages, dark, collapseQuotes)
+        : buildTextSrcdoc(translatedText, dark, collapseQuotes);
     },
-    [dark, showImages, translatedBodyType, translatedText],
+    [collapseQuotes, dark, showImages, translatedBodyType, translatedText],
   );
   const placeholderSrcdoc = useMemo(
-    () => (placeholder ? buildComposedSrcdoc(placeholder.text, placeholder.html, dark) : ""),
-    [dark, placeholder],
+    () => (placeholder ? buildComposedSrcdoc(placeholder.text, placeholder.html, dark, collapseQuotes) : ""),
+    [collapseQuotes, dark, placeholder],
   );
   const activeSrcdoc =
     rawHtml === null ? placeholderSrcdoc : showTranslation && translatedSrcdoc ? translatedSrcdoc : srcdoc;
