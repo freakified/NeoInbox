@@ -1,6 +1,15 @@
-import { useEffect, useId, useLayoutEffect, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { clsx } from "clsx";
+import { openExternal } from "../lib/external";
 import {
   escapeHtml,
   findUrlAtOffset,
@@ -150,6 +159,16 @@ const isOnEmptyQuoteLine = (editor: HTMLElement | null): boolean => {
   return false;
 };
 
+const unlinkAnchor = (a: HTMLAnchorElement): void => {
+  // Select the whole link so unlink takes all of it, not one character.
+  const range = document.createRange();
+  range.selectNodeContents(a);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+  document.execCommand("unlink");
+};
+
 /**
  * Handles the Link button and Ctrl/⌘+K: unlinks an existing link, auto-links a
  * selected plain URL (or one under a collapsed caret), and returns true when
@@ -158,13 +177,7 @@ const isOnEmptyQuoteLine = (editor: HTMLElement | null): boolean => {
 export const activateLink = (editor: HTMLElement | null): boolean => {
   const a = linkAt(editor);
   if (a) {
-    // Select the whole link so unlink takes all of it, not one character.
-    const range = document.createRange();
-    range.selectNodeContents(a);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    document.execCommand("unlink");
+    unlinkAnchor(a);
     return true;
   }
 
@@ -241,23 +254,36 @@ export const FormatBar = ({
   savedRange: RefObject<Range | null>;
 }) => {
   const [active, setActive] = useState<Active>({});
+  const [activeAnchor, setActiveAnchor] = useState<HTMLAnchorElement | null>(null);
+  const [editingUrl, setEditingUrl] = useState("");
 
   useEffect(() => {
     const refresh = () => {
-      if (!selectionIn(editorRef.current)) return;
+      const el = editorRef.current;
+      if (!el || document.activeElement !== el || !selectionIn(el)) {
+        setActiveAnchor(null);
+        return;
+      }
+      const a = linkAt(el);
+      setActiveAnchor(a);
       const next: Active = {
-        quote: !!blockquoteAt(editorRef.current),
-        link: !!linkAt(editorRef.current),
+        quote: !!blockquoteAt(el),
+        link: !!a,
       };
       for (const { command } of COMMANDS) next[command] = document.queryCommandState(command);
       setActive(next);
     };
+    const hidePopover = () => setActiveAnchor(null);
     document.addEventListener("selectionchange", refresh);
     const el = editorRef.current;
     el?.addEventListener("input", refresh);
+    el?.addEventListener("focus", refresh);
+    el?.addEventListener("blur", hidePopover);
     return () => {
       document.removeEventListener("selectionchange", refresh);
       el?.removeEventListener("input", refresh);
+      el?.removeEventListener("focus", refresh);
+      el?.removeEventListener("blur", hidePopover);
     };
   }, [editorRef]);
 
@@ -275,6 +301,7 @@ export const FormatBar = ({
   const applyLink = (rawUrl: string, rawText: string) => {
     const trimmedUrl = rawUrl.trim();
     const initialText = savedRange.current?.toString() ?? "";
+    setEditingUrl("");
     onLinkingChange(false);
     restoreSelection();
     if (!trimmedUrl) return;
@@ -294,8 +321,23 @@ export const FormatBar = ({
   };
 
   const cancelLink = () => {
+    setEditingUrl("");
     onLinkingChange(false);
     restoreSelection();
+  };
+
+  const editAnchor = (a: HTMLAnchorElement) => {
+    const range = document.createRange();
+    range.selectNode(a);
+    savedRange.current = range;
+    setEditingUrl(a.getAttribute("href") ?? "");
+    onLinkingChange(true);
+  };
+
+  const removeAnchor = (a: HTMLAnchorElement) => {
+    editorRef.current?.focus();
+    unlinkAnchor(a);
+    setActiveAnchor(null);
   };
 
   return (
@@ -361,9 +403,18 @@ export const FormatBar = ({
           <Icon name="format_clear" className={s.icon} />
         </button>
       </div>
+      {activeAnchor && !linking && (
+        <LinkPopover
+          anchor={activeAnchor}
+          editorRef={editorRef}
+          onChange={() => editAnchor(activeAnchor)}
+          onRemove={() => removeAnchor(activeAnchor)}
+        />
+      )}
       {linking && (
         <LinkDialog
           initialText={savedRange.current?.toString() ?? ""}
+          initialUrl={editingUrl}
           onApply={applyLink}
           onCancel={cancelLink}
         />
@@ -372,18 +423,107 @@ export const FormatBar = ({
   );
 };
 
+const LinkPopover = ({
+  anchor,
+  editorRef,
+  onChange,
+  onRemove,
+}: {
+  anchor: HTMLAnchorElement;
+  editorRef: RefObject<HTMLDivElement | null>;
+  onChange: () => void;
+  onRemove: () => void;
+}) => {
+  const popRef = useRef<HTMLDivElement>(null);
+  const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
+  const href = anchor.getAttribute("href") ?? "";
+
+  useLayoutEffect(() => {
+    const update = () => {
+      const editor = editorRef.current;
+      const pop = popRef.current;
+      if (!editor || !pop || !anchor.isConnected) {
+        setStyle({ visibility: "hidden" });
+        return;
+      }
+      const rect = anchor.getBoundingClientRect();
+      const editorRect = editor.getBoundingClientRect();
+      if (rect.bottom < editorRect.top || rect.top > editorRect.bottom) {
+        setStyle({ visibility: "hidden" });
+        return;
+      }
+      const margin = 8;
+      const gap = 4;
+      const popRect = pop.getBoundingClientRect();
+      const below = window.innerHeight - rect.bottom - gap - margin;
+      const above = rect.top - gap - margin;
+      const top =
+        popRect.height <= below || below >= above
+          ? rect.bottom + gap
+          : Math.max(margin, rect.top - gap - popRect.height);
+      const left = Math.max(
+        margin,
+        Math.min(rect.left, window.innerWidth - margin - popRect.width),
+      );
+      setStyle({ top, left });
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [anchor, editorRef, href]);
+
+  if (!href) return null;
+
+  return createPortal(
+    <div
+      ref={popRef}
+      className={s.linkPopover}
+      style={style}
+      role="toolbar"
+      aria-label="Link actions"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span className={s.linkPopoverLabel}>Go to link:</span>
+      <button
+        type="button"
+        className={s.linkPopoverUrl}
+        title={href}
+        onClick={() => openExternal(href)}
+      >
+        {href}
+      </button>
+      <span className={s.linkPopoverSep} aria-hidden="true" />
+      <button type="button" className={s.linkPopoverAction} onClick={onChange}>
+        Change
+      </button>
+      <span className={s.linkPopoverSep} aria-hidden="true" />
+      <button type="button" className={s.linkPopoverAction} onClick={onRemove}>
+        Remove
+      </button>
+    </div>,
+    document.body,
+  );
+};
+
 const LinkDialog = ({
   initialText,
+  initialUrl = "",
   onApply,
   onCancel,
 }: {
   initialText: string;
+  initialUrl?: string;
   onApply: (url: string, text: string) => void;
   onCancel: () => void;
 }) => {
   const titleId = useId();
   const [text, setText] = useState(initialText);
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialUrl);
 
   const submit = () => {
     if (!url.trim()) return;
@@ -424,7 +564,7 @@ const LinkDialog = ({
           <Icon name="close" className={dialog.closeIcon} />
         </button>
         <h2 id={titleId} className={dialog.title}>
-          Insert link
+          {initialUrl ? "Edit link" : "Insert link"}
         </h2>
         <div className={s.linkDialogFields}>
           <label className={dialog.field}>

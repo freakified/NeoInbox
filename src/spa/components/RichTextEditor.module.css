@@ -79,3 +79,61 @@
   gap: 16px;
   margin-top: 16px;
 }
+
+.linkPopover {
+  position: fixed;
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 16px);
+  padding: 6px 12px;
+  border-radius: 2px;
+  background: var(--color-md-surface-elevated);
+  box-shadow: var(--shadow-elevation-2);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-md-secondary-text);
+}
+
+.linkPopoverLabel {
+  flex-shrink: 0;
+}
+
+.linkPopoverUrl,
+.linkPopoverAction {
+  border: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 2px;
+  background: transparent;
+  font: inherit;
+  color: var(--color-md-primary-dark);
+  cursor: pointer;
+}
+
+.linkPopoverUrl {
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.linkPopoverAction {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+
+.linkPopoverUrl:hover,
+.linkPopoverAction:hover {
+  text-decoration: underline;
+}
+
+.linkPopoverSep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 14px;
+  background: var(--color-md-divider);
+}
