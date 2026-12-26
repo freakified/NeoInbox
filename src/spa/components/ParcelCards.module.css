@@ -4,7 +4,7 @@
   flex: 1 0 100%;
   min-width: 0;
   /* Runs under the row's right padding, so cards clip at its edge, as in Inbox. */
-  margin: 2px -12px 6px 0;
+  margin: 2px -12px 0 0;
 }
 
 .strip {
